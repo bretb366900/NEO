@@ -125,8 +125,8 @@ export class FootageBoard extends Board {
     else this.drawFreeze(seg, lt);
 
     this.drawChrome(seg, lt);
-    // 字幕使用全局时间（与口播对齐）
-    this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
+    // 口播字幕：默认不做（showSubtitles: true 时才渲染）
+    if (this.fs.showSubtitles) this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
     // 结尾淡出
     const fo = this.fs.fadeOut;
     if (fo && t > this.duration - fo) {
@@ -317,86 +317,22 @@ export class FootageBoard extends Board {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      this.draw_label({ text: o.text, leader: false, screen: [x + 30 * U, y + 50 * U] }, a);
+      this.draw_label({ text: o.text, leader: false, screen: [x + 26 * U, y] }, a);
     }
   }
 
-  /**
-   * 手机优先的标注（替代胶囊标签）：
-   *   左侧强调竖条 + 上行球员名（主色）+ 下行关键词（白色特粗大字，黑描边 + 阴影），
-   *   引线连到球员头顶。出场：竖条先长出，文字从左往右擦出。
-   * text 用 “ · ” 分成两行；没有 “ · ” 时只有一行大字。
-   */
+  /** 胶囊标签（沿用引擎样式），字号放大到 30；支持屏幕坐标（画面外提示用） */
   draw_label(it, p) {
+    const size = it.size ?? 30;
+    if (!it.screen) return super.draw_label({ ...it, size }, p);
+    const save = this.cam;
+    const [x, y] = it.screen;
     const { ctx, U } = this;
-    const { width: W } = this.canvas;
-    const color = THEME[it.color || 'lime'] || it.color;
-    let ax, ay, x, y;
-    if (it.screen) { [x, y] = it.screen; ax = null; }
-    else {
-      const w = this.resolve(it.anchor);
-      [ax, ay] = this.cam.project(w[0], w[1]);
-      x = ax + (it.dx ?? 0) * U; y = ay + (it.dy ?? -150) * U;
-    }
-    const parts = it.text.split(' · ');
-    const two = parts.length > 1;
-    const fsTop = 42 * U, fsMain = (it.size ?? 62) * U;
-    const top = two ? parts[0] : null, main = two ? parts[1] : parts[0];
-    ctx.save();
-    ctx.font = `900 ${fsMain}px ${THEME.font}`;
-    const wMain = ctx.measureText(main).width;
-    ctx.font = `800 ${fsTop}px ${THEME.font}`;
-    const wTop = top ? ctx.measureText(top).width : 0;
-    const blockW = Math.max(wMain, wTop) + 26 * U;
-    const blockH = (two ? fsTop * 1.15 : 0) + fsMain * 1.1;
-    // 文字块的左上角：默认以 (x, y) 为块的底部中心；超出画面时推回来
-    let bx = it.screen ? x : x - blockW / 2;
-    const below = !it.screen && (it.dy ?? -150) > 0;
-    let by = below ? y : y - blockH;
-    bx = Math.max(28 * U, Math.min(W - blockW - 28 * U, bx));
-    by = Math.max(140 * U, by);
-    const k1 = ease.out(Math.min(1, p / 0.35));          // 竖条
-    const k2 = ease.out(Math.max(0, Math.min(1, (p - 0.2) / 0.8)));  // 文字擦出
-    ctx.globalAlpha *= Math.min(1, p * 3);
-
-    // 引线：从球员头顶到竖条底部
-    if (ax != null && it.leader !== false) {
-      const hx = ax, hy = below ? ay + 8 * U : ay - (it.head ?? 125) * (this.cam.s || 1);
-      const ex = bx, ey = below ? by : by + blockH;
-      ctx.strokeStyle = color; ctx.lineWidth = 3 * U;
-      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 6 * U;
-      ctx.beginPath(); ctx.moveTo(hx, hy);
-      ctx.lineTo(hx + (ex - hx) * k1, hy + (ey - hy) * k1); ctx.stroke();
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(hx, hy, 6 * U, 0, Math.PI * 2); ctx.fill();
-    }
-    // 竖条
-    ctx.shadowColor = color; ctx.shadowBlur = 14 * U;
-    ctx.fillStyle = color;
-    const barH = blockH * k1;
-    ctx.fillRect(bx, by + blockH - barH, 9 * U, barH);
-    ctx.shadowBlur = 0;
-    // 文字擦出
-    ctx.beginPath(); ctx.rect(bx + 14 * U, by - 20 * U, (blockW + 20 * U) * k2, blockH + 40 * U); ctx.clip();
-    const tx = bx + 22 * U;
-    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    let cy = by;
-    if (top) {
-      cy += fsTop;
-      ctx.font = `800 ${fsTop}px ${THEME.font}`;
-      ctx.lineWidth = 7 * U; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      ctx.strokeText(top, tx, cy);
-      ctx.fillStyle = color; ctx.fillText(top, tx, cy);
-      cy += fsTop * 0.15;
-    }
-    cy += fsMain * 0.98;
-    ctx.font = `900 ${fsMain}px ${THEME.font}`;
-    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18 * U; ctx.shadowOffsetY = 4 * U;
-    ctx.lineWidth = 10 * U; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-    ctx.strokeText(main, tx, cy);
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.fillStyle = it.color === 'red' ? '#fff' : THEME.white;
-    ctx.fillText(main, tx, cy);
-    ctx.restore();
+    ctx.font = `700 ${size * U}px ${THEME.font}`;
+    const w = ctx.measureText(it.text.replace(' · ', '  ·  ')).width + size * U * 1.5;
+    this.cam = { project: () => [x + w / 2, y, 1] };
+    super.draw_label({ ...it, size, anchor: [0, 0], dx: 0, dy: 0 }, p);
+    this.cam = save;
   }
 
   /** 字幕：手机观看，放大加粗，[[关键词]] 高亮 */

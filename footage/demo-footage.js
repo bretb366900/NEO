@@ -23,7 +23,8 @@ export function buildScript(H1, H2, track) {
     slowStart: 82.30, slowFps: 90,   // 慢放插帧（90fps）
     track,                           // 原片逐帧标定 + 球员/足球跟踪（track.py 生成）
     fadeOut: 0.3,
-    // 口播字幕（时间与原视频口播一致）
+    showSubtitles: false,            // 口播字幕不做；subtitles 只作为口播时间参考
+    // 口播文本与时间（仅作参考，用来对齐画面节奏）
     subtitles: [
       { at: 0.0, text: '当[[库尔图瓦]]接住足球的一瞬间' },
       { at: 2.4, text: '足坛最伟大的[[绿帽反击]]就此上演' },
@@ -58,23 +59,23 @@ export function buildScript(H1, H2, track) {
           { pos: F1.kdb, at: 6.6, h: 130 },
         ],
         offscreen: [
-          { y: 520, text: '卢卡库 · 在左侧中场', at: 2.7, until: 3.7 },
+          { y: 540, text: '卢卡库 · 在左侧中场', at: 2.7, until: 3.7 },
         ],
         items: [
           { type: 'ripple', center: F1.ball, r: 3, at: 0.4, until: 2.4 },
           { type: 'footring', center: F1.courtois, r: 1.4, at: 0.4, dur: 0.6, until: 2.4 },
-          { type: 'label', anchor: F1.courtois, text: '库尔图瓦 · 接球即发动', at: 0.7, dy: -130, dx: 60, until: 2.4 },
+          { type: 'label', anchor: F1.courtois, text: '库尔图瓦 · 接球即发动', at: 0.7, dy: -160, dx: 40, until: 2.4 },
 
           { type: 'footring', center: F1.chadli, r: 1.2, at: 3.9, dur: 0.5, until: 6.3 },
           { type: 'footring', center: F1.jpChadli, r: 1.2, color: 'red', at: 4.0, dur: 0.5, until: 6.3 },
           { type: 'run', points: [F1.jpChadli, F1.chadli], color: 'red', arrow: false, at: 4.2, dur: 0.4, until: 6.3 },
-          { type: 'label', anchor: F1.chadli, text: '左路 · 近身防守', color: 'red', at: 4.4, dy: 40, dx: -60, until: 6.3 },
+          { type: 'label', anchor: F1.chadli, text: '左路 · 近身防守', color: 'red', at: 4.4, dy: 80, dx: -30, until: 6.3 },
           { type: 'footring', center: F1.meunier, r: 1.2, at: 4.6, dur: 0.5, until: 6.3 },
-          { type: 'label', anchor: F1.meunier, text: '右路 · 穆尼耶', at: 4.8, dy: 40, dx: 150, until: 6.3 },
+          { type: 'label', anchor: F1.meunier, text: '右路 · 穆尼耶', at: 4.8, dy: 70, dx: 150, until: 6.3 },
 
           { type: 'footring', center: F1.kdb, r: 1.3, at: 6.7, dur: 0.6 },
           { type: 'ring', center: F1.kdb, r: 3.6, color: 'lime', at: 7.0, dur: 0.8 },
-          { type: 'label', anchor: F1.kdb, text: '德布劳内 · 无人盯防', at: 7.2, dy: -150, dx: -40 },
+          { type: 'label', anchor: F1.kdb, text: '德布劳内 · 无人盯防', at: 7.2, dy: -190, dx: -20 },
           { type: 'run', points: [F1.ball, [34.6, -7.6]], at: 8.2, dur: 0.8 },
         ],
       },
@@ -87,9 +88,9 @@ export function buildScript(H1, H2, track) {
         items: [
           { type: 'footring', center: 'kdb', r: 1.3, at: 0.1, dur: 0.5 },
           { type: 'ballpass', from: [34.9, -3.14], at: 0.15, until: 3.0 },
-          { type: 'label', anchor: [34.9, -3.14], text: '库尔图瓦 · 手抛球', at: 0.3, dy: 50, dx: 60, until: 1.8 },
+          { type: 'label', anchor: [34.9, -3.14], text: '库尔图瓦 · 手抛球', at: 0.3, dy: 70, dx: 60, until: 1.8 },
           { type: 'trail', id: 'kdb', fromSrc: 83.82, at: 2.55, dur: 0.3, width: 3 },
-          { type: 'label', anchor: 'kdb', text: '德布劳内 · 持球推进', at: 2.7, dy: -130, dx: 40 },
+          { type: 'label', anchor: 'kdb', text: '德布劳内 · 持球推进', at: 2.7, dy: -160, dx: 30 },
         ],
       },
 
@@ -101,11 +102,11 @@ export function buildScript(H1, H2, track) {
         items: [
           { type: 'footring', center: F2.kdb, r: 1.3, at: 0.2, dur: 0.5 },
           { type: 'zone', points: [[-1.8, -7.2], [-8.2, -7.2], [-8.2, 4.2], [-1.8, 4.2]], at: 0.6, dur: 0.7 },
-          { type: 'label', anchor: [-5, -7.2], text: '中路空间', at: 1.0, dy: -10, leader: false },
+          { type: 'label', anchor: [-5, -7.2], text: '中路空间', at: 1.0, dy: -26, leader: false },
           { type: 'footring', center: F2.jpA, r: 1.2, color: 'red', at: 1.4, dur: 0.5 },
           { type: 'footring', center: F2.jpC, r: 1.2, color: 'red', at: 1.5, dur: 0.5 },
           { type: 'pass', points: [[-1.0, -2.6], [-4.5, -2.0], [-7.4, -1.3]], curve: true, at: 2.0, dur: 1.0 },
-          { type: 'label', anchor: [-7.4, -1.3], text: '继续向前带球', at: 2.6, dy: 40, dx: -20 },
+          { type: 'label', anchor: [-7.4, -1.3], text: '继续向前带球', at: 2.6, dy: 70, dx: -20 },
         ],
       },
     ],
