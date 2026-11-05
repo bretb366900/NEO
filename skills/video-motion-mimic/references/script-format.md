@@ -21,7 +21,7 @@ opener: {
   line1: '别以为拜仁遇到密集防守', line2: '只会下底传中？',
   at: 0.0, line1At: 0.06, line2At: 0.3,
   top: 740, left: 56, scale: 0.78,        // 位置/大小按画面空位调整（1080 高基准）
-  en: { text: "Twice, Bayern broke it open — and saw straight through Atlético's wall.", at: 2.68, cps: 26 },
+  en: { text: "Twice, Bayern broke it open, and saw straight through Atlético's wall.", at: 2.68, cps: 26 },
   out: 5.2,                                 // 开始淡出的时间（成片秒）
 }
 ```
@@ -38,8 +38,11 @@ opener: {
 | `track` | 跟踪名（data.json 里的 tracks 键），有它图元才能贴地、`'kane'` 这类 id 才能跟人 |
 | `items` | 图元（同下），点位可以写跟踪球员 id 字符串 |
 | `shots` | `[{kick, net}]` 原视频秒，用于射门/进网音效 |
-| `cutFlash` | 切入时轻微白闪 + whoosh |
-| `blackOut` | 段尾黑屏秒数（开头预告进球用） |
+| `cutFlash` | 已废弃（现为硬切，无效果） |
+| `wipe` | 段首使用细荧光绿斜线揭开式转场（全片只用一次），`wipeDur` 默认 0.55s |
+| `whipIn` / `whipOut` | 段首从放大模糊拉回 / 段尾急推模糊（秒），两段相接即“甩镜”转场 |
+| `hold` | `{ at }` 段内秒之后冻结悬念：停住、闪白、去色压暗（配合 `ramp` 让原片时间停住） |
+| `blackOut` | 段尾硬黑屏（不推荐，用 hold 代替） |
 | `warm` | 从定格恢复时画面回暖 |
 
 慢放：`ramp` 斜率 < 0.85 时右上角自动显示“慢放 x×”；慢放区间必须有插帧（`slow`）。
