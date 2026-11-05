@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NEO Freeze Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; background: #07090a; color: #e9efec; font-family: 'Noto Sans SC', sans-serif; }
+    body { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; }
+    canvas { width: 100%; max-width: min(1100px, calc((100vh - 120px) * 1.3333)); height: auto; border-radius: 8px; }
+    .bar { display: flex; gap: 10px; align-items: center; width: 100%; max-width: 1100px; }
+    .bar input { flex: 1; accent-color: #d4ff3a; }
+    button { background: #d4ff3a; border: 0; border-radius: 8px; padding: 7px 14px; font-weight: 800; cursor: pointer; }
+    body.capture { padding: 0; }
+    body.capture .bar { display: none; }
+    body.capture canvas { max-width: none; border-radius: 0; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="1440" height="1080"></canvas>
+  <div class="bar"><button id="play">▶</button><input id="scrub" type="range" min="0" max="1000" value="0" /><span id="time"></span></div>
+  <audio id="voice" src="assets/voice.m4a" preload="auto"></audio>
+  <script type="module">
+    import { FootageBoard } from './footage.js';
+    import { buildScript } from './demo-footage.js';
+
+    const params = new URLSearchParams(location.search);
+    const capture = params.has('capture');
+    if (capture) document.body.classList.add('capture');
+    const load = (src) => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = src; });
+    const [H1, H2] = await Promise.all(['assets/H1.json', 'assets/H2.json'].map((u) => fetch(u).then((r) => r.json()).then((j) => j.H)));
+    const script = buildScript(H1, H2);
+    const frames = await Promise.all(Array.from({ length: 192 }, (_, i) => load(`assets/frames/f${String(i + 1).padStart(4, '0')}.jpg`)));
+    const [freeze1, freeze2] = await Promise.all([load('assets/freeze1_hd.jpg'), load('assets/freeze2_hd.jpg')]);
+    const text = script.subtitles.map((s) => s.text).join('') + '定格比赛原片库尔图瓦接球即发动卢卡库在画面左侧中场左路近身防守右路穆尼耶德布劳内无人盯防中路空间继续向前带球NEO定格推演';
+    await Promise.all(['700', '800', '900'].map((w) => document.fonts.load(`${w} 40px "Noto Sans SC"`, text).catch(() => {})));
+    await document.fonts.ready;
+
+    const canvas = document.getElementById('c');
+    const board = new FootageBoard(canvas, script, { frames, freeze1, freeze2 });
+    board.script.brand = script.brand;
+    window.neo = { duration: board.duration, renderAt: (t) => board.render(t), ready: true };
+
+    if (!capture) {
+      const audio = document.getElementById('voice');
+      let t = 0, playing = false, last = performance.now();
+      const $ = (id) => document.getElementById(id);
+      $('play').onclick = () => { playing = !playing; if (playing) { audio.currentTime = t; audio.play(); } else audio.pause(); };
+      $('scrub').oninput = (e) => { t = (e.target.value / 1000) * board.duration; audio.currentTime = t; };
+      const loop = (now) => {
+        const dt = (now - last) / 1000; last = now;
+        if (playing) { t += dt; if (t >= board.duration) { t = 0; playing = false; audio.pause(); } }
+        board.render(t);
+        $('play').textContent = playing ? '❚❚' : '▶';
+        $('scrub').value = String(Math.round((t / board.duration) * 1000));
+        $('time').textContent = `${t.toFixed(1)} / ${board.duration.toFixed(1)}s`;
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    } else board.render(Number(params.get('t') || 0));
+  </script>
+</body>
+</html>

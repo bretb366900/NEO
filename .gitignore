@@ -2,3 +2,9 @@ node_modules/
 out/
 .DS_Store
 tactic-board-demo.mp4
+# 比赛画面素材有版权，不入库（由 footage/README.md 中的步骤生成）
+footage/assets/frames/
+footage/assets/*.jpg
+footage/assets/*.m4a
+footage/*.png
+neo-freeze-demo.mp4
