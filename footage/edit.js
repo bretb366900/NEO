@@ -17,6 +17,54 @@ export class EditBoard extends FootageBoard {
     this.srcH = script.srcH || 1080;
   }
 
+  render(t) {
+    super.render(t);
+    // 开头进球：射门前短暂黑屏，不给观众看到进球过程
+    const seg = this.fs.segments[this.segAt(t)];
+    if (seg.blackOut) {
+      const lt = t - seg.start, b0 = seg.dur - seg.blackOut;
+      if (lt > b0) {
+        const k = Math.min(1, (lt - b0) / 0.06);
+        this.ctx.fillStyle = `rgba(0,0,0,${k})`;
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      }
+    }
+  }
+
+  /** 原片段中原视频时间 src 对应的成片时间 */
+  outTime(seg, src) {
+    let lo = 0, hi = seg.dur;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (this.srcTime(seg, m) < src) lo = m; else hi = m; }
+    return seg.start + lo;
+  }
+
+  /** 音效事件：[{t, kind, gain}] */
+  sfxEvents() {
+    const ev = [];
+    const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
+    for (const seg of this.fs.segments) {
+      if (seg.type === 'freeze') add(seg.start, 'freeze');
+      if (seg.cutFlash) add(seg.start, 'whoosh', 0.7);
+      if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
+      for (const sh of seg.shots || []) {
+        const k = this.outTime(seg, sh.kick), n = this.outTime(seg, sh.net);
+        if (k > seg.start + 0.02 && k < seg.end) add(k, 'kick');
+        if (n > seg.start + 0.02 && n < seg.end - 0.02) add(n, 'net');
+      }
+      for (const it of seg.items || []) {
+        if ((it.dur ?? 0.7) < 0.05) continue;   // 预先显示的复用图元不发声
+        const t = seg.start + (it.at ?? 0);
+        const kind = { label: 'pop', pass: 'swoosh', run: 'swish', zone: 'sweep', footring: 'ping', ring: 'ping', cross: 'hit', measure: 'tick', ripple: 'ping' }[it.type];
+        if (kind) add(t, kind, it.type === 'run' ? 0.5 : 0.8);
+      }
+    }
+    ev.sort((a, b) => a.t - b.t);
+    // 同类音效 70ms 内只保留一个，避免叠成噪音
+    const out = [];
+    for (const e of ev) if (!out.some((o) => o.kind === e.kind && Math.abs(o.t - e.t) < 0.07)) out.push(e);
+    return out;
+  }
+
   /** 某个时刻需要的图片 key（渲染前先加载） */
   needs(t) {
     const seg = this.fs.segments[this.segAt(t)];

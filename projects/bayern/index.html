@@ -39,6 +39,7 @@
     window.neo = {
       duration: board.duration,
       async renderAt(t) { await Promise.all(board.needs(t).map((k) => loader.load(k))); board.render(t); },
+      sfx: () => board.sfxEvents(),
       ready: true,
     };
     if (!params.has('capture')) {

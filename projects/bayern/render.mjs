@@ -34,6 +34,14 @@ await page.waitForFunction(() => window.neo?.ready, null, { timeout: 60000 });
 const canvas = page.locator('#c');
 
 const still = arg('still');
+// 音效：导出事件表 → 合成并混入口播 → mix.wav
+{
+  const ev = await page.evaluate(() => window.neo.sfx());
+  fs.writeFileSync(path.join(root, 'projects/bayern/sfx.json'), JSON.stringify(ev));
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(root, 'projects/bayern/voice.m4a'), '-ar', '48000', path.join(root, 'projects/bayern/voice48.wav')]);
+  execFileSync('python3', [path.join(root, 'footage/sfx.py'), path.join(root, 'projects/bayern/sfx.json'), path.join(root, 'projects/bayern/voice48.wav'), path.join(root, 'projects/bayern/mix.wav')], { stdio: 'inherit' });
+}
 if (still != null) {
   for (const t of still.split(',')) {
     await page.evaluate(async (x) => await window.neo.renderAt(x), Number(t));
@@ -45,7 +53,7 @@ if (still != null) {
   const duration = await page.evaluate(() => window.neo.duration);
   const total = Math.round(duration * fps);
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
-    '-i', path.join(root, 'projects/bayern/voice.m4a'), '-map', '0:v', '-map', '1:a', '-shortest',
+    '-i', path.join(root, 'projects/bayern/mix.wav'), '-map', '0:v', '-map', '1:a', '-shortest',
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-c:a', 'aac', '-b:a', '192k', out],
     { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let i = 0; i < total; i++) {

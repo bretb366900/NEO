@@ -84,7 +84,8 @@ export class FootageBoard extends Board {
   }
   speedAt(seg, lt) {
     const d = 0.05;
-    return (this.srcTime(seg, Math.min(seg.dur, lt + d)) - this.srcTime(seg, Math.max(0, lt - d))) / (2 * d);
+    const a = Math.max(0, lt - d), b = Math.min(seg.dur, lt + d);
+    return (this.srcTime(seg, b) - this.srcTime(seg, a)) / Math.max(1e-3, b - a);
   }
 
   /** 跟踪数据：在原视频时间 src 处插值得到 H 与各目标位置 */
@@ -324,7 +325,7 @@ export class FootageBoard extends Board {
 
   /** 胶囊标签（沿用引擎样式），字号放大到 30；支持屏幕坐标（画面外提示用） */
   draw_label(it, p) {
-    const size = it.size ?? 30;
+    const size = it.size ?? 34;
     if (!it.screen) {
       // 防止标签出画：估算胶囊宽度，必要时把 dx 往回收
       const w0 = this.resolve(it.anchor);

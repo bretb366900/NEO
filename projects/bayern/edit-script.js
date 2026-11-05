@@ -52,7 +52,7 @@ export function buildScript(D) {
     fadeOut: 0.35, showSubtitles: false,
     slow: [
       { dir: 'slow1', start: 10.0, fps: 90, count: 244 },
-      { dir: 'slow2', start: 44.8, fps: 90, count: 112 },
+      { dir: 'slow2', start: 44.8, fps: 90, count: 154 },
       { dir: 'slow3', start: 47.0, fps: 90, count: 172 },
     ],
     tracks: T,
@@ -60,8 +60,8 @@ export function buildScript(D) {
     segments: [
       // ① 开场：密集防守 → 两个进球的瞬间
       { type: 'play', dur: 2.68, from: 32.0, to: 34.68, view: [[0, 900, 540, 1.0], [2.68, 960, 540, 1.06]] },
-      { type: 'play', dur: 1.52, from: 20.6, to: 22.12, cutFlash: true, view: [[0, 960, 540, 1]] },
-      { type: 'play', dur: 1.51, from: 51.3, to: 52.81, cutFlash: true, view: [[0, 1000, 540, 1]] },
+      { type: 'play', dur: 1.6, from: 19.6, to: 21.2, cutFlash: true, blackOut: 0.28, view: [[0, 960, 540, 1]] },
+      { type: 'play', dur: 1.43, from: 51.0, to: 52.43, cutFlash: true, blackOut: 0.28, view: [[0, 1000, 540, 1]] },
 
       // ② 第一球：推进到定格①
       { type: 'play', dur: 1.56, from: 8.44, to: 10.0, cutFlash: true, view: [[0, 960, 540, 1], [1.56, 900, 540, 1]] },
@@ -110,21 +110,22 @@ export function buildScript(D) {
           { type: 'label', anchor: [-41.5, 8.5], text: '缝隙', at: 1.6, dy: 60, leader: false },
         ],
       },
-      // ⑤ 慢放：穆西亚拉盲区前插、接球
+      // ⑤ 慢放：穆西亚拉盲区前插 → 同一远景镜头连贯播到球进网
       {
-        type: 'play', dur: 3.93, from: 11.55, to: 12.65, warm: true, track: 'r1',
-        view: [[0, 900, 520, 1.2], [3.93, 820, 540, 1.15]],
+        type: 'play', dur: 3.14, track: 'r1', warm: true,
+        ramp: [[0, 11.55], [1.5, 12.2], [3.14, 14.1]],
+        view: [[0, 900, 520, 1.2], [3.14, 760, 540, 1.08]],
+        shots: [{ kick: 12.85, net: 13.45 }],
         items: [
           { type: 'footring', center: 'musiala', r: 1.3, at: 0.05, dur: 0.5 },
           { type: 'trail', id: 'musiala', fromSrc: 11.55, at: 0.2, dur: 0.3, width: 3, arrow: true },
-          { type: 'label', anchor: 'musiala', text: '穆西亚拉 · 盲区前插', at: 1.4, dy: -150, dx: -60 },
+          { type: 'label', anchor: 'musiala', text: '穆西亚拉 · 盲区前插', at: 0.5, dy: -150, dx: -60 },
         ],
       },
-      // 近景回放：推射破门
-      { type: 'play', dur: 1.62, from: 20.7, to: 22.32, cutFlash: true, view: [[0, 960, 540, 1], [1.62, 960, 540, 1.05]] },
+      // 近景回放：同一机位一镜到底，从推射到球进网
+      { type: 'play', dur: 3.25, from: 21.35, to: 24.6, cutFlash: true, view: [[0, 960, 540, 1], [3.25, 960, 540, 1.04]], shots: [{ kick: 21.55, net: 23.95 }] },
 
       // ⑥ 第二球：球入网 → 拜仁禁区前沿传切
-      { type: 'play', dur: 0.84, from: 23.0, to: 23.84, view: [[0, 960, 540, 1]] },
       {
         type: 'play', dur: 5.15, from: 39.05, to: 43.6, cutFlash: true, track: 'r2b',
         view: [[0, 1000, 540, 1], [5.15, 900, 540, 1.05]],
@@ -162,7 +163,9 @@ export function buildScript(D) {
       },
       // ⑨ 慢放：插上，致命一击
       {
-        type: 'play', dur: 4.14, from: 44.8, to: 45.95, warm: true, track: 'r2',
+        type: 'play', dur: 4.14, warm: true, track: 'r2',
+        ramp: [[0, 44.8], [2.9, 45.62], [4.14, 46.35]],
+        shots: [{ kick: 45.68, net: 46.0 }],
         view: [[0, 900, 560, 1.22], [4.14, 820, 540, 1.15]],
         items: [
           { type: 'footring', center: 'laimer', r: 1.3, at: 0.05, dur: 0.5 },
@@ -171,7 +174,7 @@ export function buildScript(D) {
         ],
       },
       // 球门后方回放
-      { type: 'play', dur: 2.61, from: 51.0, to: 53.61, cutFlash: true, view: [[0, 1000, 540, 1]] },
+      { type: 'play', dur: 2.61, from: 51.85, to: 54.46, cutFlash: true, view: [[0, 1000, 540, 1]], shots: [{ kick: 52.45, net: 54.15 }] },
 
       // ⑩ 总结：中路锁死 → 持球牵制 → 无球跑位
       {
