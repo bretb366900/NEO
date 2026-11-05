@@ -43,7 +43,7 @@ export class EditBoard extends FootageBoard {
     for (let i = 1; i < S.length; i++) {
       const sg = S[i];
       if (!sg.wipe) continue;
-      const d = sg.wipeDur ?? 0.8, B = sg.start;
+      const d = sg.wipeDur ?? 0.55, B = sg.start;
       if (t < B || t > B + d) continue;
       const p = ease.inOut((t - B) / d);
       const slant = H * 0.36;
@@ -223,7 +223,7 @@ export class EditBoard extends FootageBoard {
   needs(t) {
     const si = this.segAt(t), seg = this.fs.segments[si];
     // 揭开式转场需要上一镜头的最后一帧
-    if (seg.wipe && si > 0 && t - seg.start <= (seg.wipeDur ?? 0.8)) {
+    if (seg.wipe && si > 0 && t - seg.start <= (seg.wipeDur ?? 0.55)) {
       const pv = this.fs.segments[si - 1], tt = seg.start - 1 / 60;
       const k = pv.type === 'freeze' ? pv.image : this.frameKey(this.srcTime(pv, tt - pv.start), pv);
       const cur = seg.type === 'freeze' ? seg.image : this.frameKey(this.srcTime(seg, t - seg.start), seg);
