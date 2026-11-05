@@ -138,7 +138,7 @@ export class EditBoard extends FootageBoard {
     const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
     for (const seg of this.fs.segments) {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
-      if (seg.cutFlash || seg.whipIn) add(seg.start, 'whoosh', 0.6);
+      if (seg.cutFlash || seg.whipIn) add(seg.start, 'whoosh', 0.9);
       if (seg.whipOut) add(seg.end - seg.whipOut, 'whoosh', 0.9);
       if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
       if (seg.hold) { add(seg.start + seg.hold.at, 'freeze', 1.0); add(seg.start + seg.hold.at, 'boom', 0.8); }
@@ -155,7 +155,7 @@ export class EditBoard extends FootageBoard {
         if ((it.dur ?? 0.7) < 0.05) continue;   // 预先显示的复用图元不发声
         const t = seg.start + (it.at ?? 0);
         const kind = { label: 'pop', pass: 'swoosh', run: 'swish', zone: 'sweep', footring: 'ping', ring: 'ping', cross: 'hit', measure: 'tick', ripple: 'ping' }[it.type];
-        if (kind) add(t, kind, it.type === 'run' ? 0.5 : 0.8);
+        if (kind) add(t, kind, it.type === 'run' ? 0.85 : 1.0);
       }
     }
     const O = this.fs.opener;
