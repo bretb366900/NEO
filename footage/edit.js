@@ -34,42 +34,42 @@ export class EditBoard extends FootageBoard {
   }
 
   /**
-   * 品牌转场：荧光绿斜切色块从左向右扫过画面，在完全盖住的一刻换镜头。
-   * 段落写 wipe: true（或 cutFlash: true）即在该段开头使用；wipeDur 为单侧时长（默认 0.2s）。
+   * 品牌转场（全片只用一次）：一条细的荧光绿斜线从左向右慢慢扫过，
+   * 斜线左侧已是新镜头、右侧还是上一镜头的最后一帧（揭开式）。段落写 wipe: true，wipeDur 默认 0.8s。
    */
   drawWipes(t) {
     const S = this.fs.segments;
     const { ctx, U } = this; const { width: W, height: H } = this.canvas;
     for (let i = 1; i < S.length; i++) {
       const sg = S[i];
-      if (!(sg.wipe || sg.cutFlash)) continue;
-      const d = sg.wipeDur ?? 0.2, B = sg.start;
-      if (t < B - d || t > B + d) continue;
-      const p = ease.inOut((t - (B - d)) / (2 * d));
-      const slant = H * 0.42, band = W + 2 * slant;
-      const cx = -band / 2 - slant + p * (W + band + 2 * slant);
-      const para = (x0, x1, color, alpha = 1) => {
-        ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(x0 + slant, 0); ctx.lineTo(x1 + slant, 0); ctx.lineTo(x1 - slant, H); ctx.lineTo(x0 - slant, H);
-        ctx.closePath(); ctx.fill(); ctx.restore();
-      };
-      // 主色块 + 前沿深色细条 + 后沿白色细条
-      para(cx - band / 2, cx + band / 2, '#d4ff3a');
-      para(cx + band / 2, cx + band / 2 + 26 * U, '#0b0f10', 0.9);
-      para(cx - band / 2 - 18 * U, cx - band / 2, '#ffffff', 0.85);
-      // 色块上的品牌字（色块盖满时可见）
-      const cover = 1 - Math.abs(p - 0.5) * 2;
-      if (cover > 0.3) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (cover - 0.3) / 0.4);
-        ctx.fillStyle = '#0b0f10';
-        ctx.font = `900 ${150 * U}px 'Noto Sans SC', sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.translate(cx, H / 2); ctx.transform(1, 0, -0.32, 1, 0, 0);
-        ctx.fillText('NEO', 0, 0);
-        ctx.restore();
+      if (!sg.wipe) continue;
+      const d = sg.wipeDur ?? 0.8, B = sg.start;
+      if (t < B || t > B + d) continue;
+      const p = ease.inOut((t - B) / d);
+      const slant = H * 0.36;
+      const x = -slant + p * (W + 2 * slant);        // 斜线中点的 x
+      // 上一镜头最后一帧，画到离屏画布
+      if (!this._wipeCanvas || this._wipeKey !== i) {
+        const oc = this._wipeCanvas || document.createElement('canvas');
+        oc.width = W; oc.height = H;
+        const saveCtx = this.ctx, saveCanvas = this.canvas;
+        this.ctx = oc.getContext('2d'); this.canvas = oc;
+        try { FootageBoard.prototype.render.call(this, B - 1 / 60); } finally { this.ctx = saveCtx; this.canvas = saveCanvas; }
+        this._wipeCanvas = oc; this._wipeKey = i;
       }
+      // 斜线右侧显示旧画面
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x + slant, 0); ctx.lineTo(W + 10, 0); ctx.lineTo(W + 10, H); ctx.lineTo(x - slant, H); ctx.closePath();
+      ctx.clip(); ctx.drawImage(this._wipeCanvas, 0, 0); ctx.restore();
+      // 细荧光绿斜线 + 柔光
+      ctx.save();
+      ctx.strokeStyle = '#d4ff3a'; ctx.lineWidth = 7 * U; ctx.lineCap = 'butt';
+      ctx.shadowColor = '#d4ff3a'; ctx.shadowBlur = 22 * U;
+      ctx.beginPath(); ctx.moveTo(x + slant, -10); ctx.lineTo(x - slant, H + 10); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.lineWidth = 2 * U; ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath(); ctx.moveTo(x + slant - 9 * U, -10); ctx.lineTo(x - slant - 9 * U, H + 10); ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -148,17 +148,17 @@ export class EditBoard extends FootageBoard {
       }
       lines.push([start, cur]);
       const lh = efs * 1.3, ye0 = y2 + 82 * U * S;
-      ctx.lineWidth = 7 * U * S; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 12 * U; ctx.shadowOffsetY = 2 * U;   // 不描边，只用柔和投影
       let cx = X, cy = ye0;
       lines.forEach(([st, txt], li) => {
         const m = Math.max(0, Math.min(txt.length, n - st));
         if (m <= 0 && li > 0) return;
         const shown = txt.slice(0, m), y = ye0 + li * lh;
-        ctx.strokeText(shown, X, y);
         ctx.fillStyle = 'rgba(244,247,245,0.95)'; ctx.fillText(shown, X, y);
         if (m > 0 || li === 0) { cx = X + ctx.measureText(shown).width + 5 * U * S; cy = y; }
       });
       const typing = n < E.text.length;
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       if (typing || Math.floor(k * 2.4) % 2 === 0) {
         ctx.fillStyle = '#d4ff3a'; ctx.fillRect(cx, cy - efs * 0.55, 3.5 * U * S, efs * 1.1);
       }
@@ -179,8 +179,7 @@ export class EditBoard extends FootageBoard {
     const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
     for (const seg of this.fs.segments) {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
-      if (seg.wipe || seg.cutFlash) add(seg.start - (seg.wipeDur ?? 0.2), 'whoosh', 1.0);
-      else if (seg.whipIn) add(seg.start, 'whoosh', 0.9);
+      if (seg.wipe) add(seg.start, 'whoosh', 1.0);
       if (seg.whipOut) add(seg.end - seg.whipOut, 'whoosh', 0.9);
       if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
       if (seg.hold) { add(seg.start + seg.hold.at, 'freeze', 1.0); add(seg.start + seg.hold.at, 'boom', 0.8); }
@@ -222,7 +221,14 @@ export class EditBoard extends FootageBoard {
 
   /** 某个时刻需要的图片 key（渲染前先加载） */
   needs(t) {
-    const seg = this.fs.segments[this.segAt(t)];
+    const si = this.segAt(t), seg = this.fs.segments[si];
+    // 揭开式转场需要上一镜头的最后一帧
+    if (seg.wipe && si > 0 && t - seg.start <= (seg.wipeDur ?? 0.8)) {
+      const pv = this.fs.segments[si - 1], tt = seg.start - 1 / 60;
+      const k = pv.type === 'freeze' ? pv.image : this.frameKey(this.srcTime(pv, tt - pv.start), pv);
+      const cur = seg.type === 'freeze' ? seg.image : this.frameKey(this.srcTime(seg, t - seg.start), seg);
+      return [k, cur];
+    }
     if (seg.type === 'freeze') return [seg.image];
     return [this.frameKey(this.srcTime(seg, t - seg.start), seg)];
   }

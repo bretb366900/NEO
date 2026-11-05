@@ -57,7 +57,7 @@ export function buildScript(D) {
       line1: '别以为拜仁遇到密集防守', line2: '只会下底传中？',
       at: 0.0, line1At: 0.06, line2At: 0.3, top: 600, scale: 0.78,
       en: { text: 'Twice, Bayern broke it open, and saw straight through Atlético\'s wall.', at: 2.68, cps: 26 },
-      out: 5.2,
+      out: 5.75,
     },
     slow: [
       { dir: 'slow1', start: 10.0, fps: 90, count: 244 },
@@ -80,12 +80,12 @@ export function buildScript(D) {
         // （开场标题见 opener）
       },
       // 预告①：荧光绿斜切色块扫入
-      { type: 'play', dur: 1.45, from: 19.6, to: 21.05, wipe: true, view: [[0, 960, 540, 1]] },
+      { type: 'play', dur: 1.45, from: 19.6, to: 21.05, view: [[0, 960, 540, 1]] },
       // 预告②：色块扫入 → 起脚前冻结、闪白、去色压暗（悬念），不展示进球
-      { type: 'play', dur: 1.36, ramp: [[0, 51.27], [1.06, 52.33], [1.36, 52.33]], wipe: true, hold: { at: 1.06 }, view: [[0, 1000, 540, 1], [1.06, 1000, 540, 1.04]] },
+      { type: 'play', dur: 1.36, ramp: [[0, 51.27], [1.06, 52.33], [1.36, 52.33]], hold: { at: 1.06 }, view: [[0, 1000, 540, 1], [1.06, 1000, 540, 1.04]] },
 
       // ② 第一球：推进到定格①
-      { type: 'play', dur: 1.56, from: 8.44, to: 10.0, cutFlash: true, view: [[0, 960, 540, 1], [1.56, 900, 540, 1]] },
+      { type: 'play', dur: 1.56, from: 8.44, to: 10.0, wipe: true, view: [[0, 960, 540, 1], [1.56, 900, 540, 1]] },
       {
         type: 'freeze', dur: 6.92, image: fkey(10.0), H: D.K1, clock: '53:18', exit: true,
         view: [[0, 900, 540, 1.0], [2.4, 1000, 480, 1.08], [6.92, 1010, 470, 1.1]],
@@ -144,11 +144,11 @@ export function buildScript(D) {
         ],
       },
       // 近景回放：同一机位一镜到底，从推射到球进网
-      { type: 'play', dur: 3.25, from: 21.35, to: 24.6, cutFlash: true, view: [[0, 960, 540, 1], [3.25, 960, 540, 1.04]], shots: [{ kick: 21.55, net: 23.95 }] },
+      { type: 'play', dur: 3.25, from: 21.35, to: 24.6, view: [[0, 960, 540, 1], [3.25, 960, 540, 1.04]], shots: [{ kick: 21.55, net: 23.95 }] },
 
       // ⑥ 第二球：球入网 → 拜仁禁区前沿传切
       {
-        type: 'play', dur: 5.525, from: 39.62, to: 43.6, cutFlash: true, track: 'r2b',
+        type: 'play', dur: 5.525, from: 39.62, to: 43.6, track: 'r2b',
         view: [[0, 1000, 540, 1], [5.15, 900, 540, 1.05]],
         items: [
           { type: 'pass', points: [D.pass2.w17_pass, D.pass2.laimer_recv], at: 3.25, dur: 1.2 },
@@ -195,7 +195,7 @@ export function buildScript(D) {
         ],
       },
       // 球门后方回放
-      { type: 'play', dur: 2.61, from: 51.85, to: 54.46, cutFlash: true, view: [[0, 1000, 540, 1]], shots: [{ kick: 52.45, net: 54.15 }] },
+      { type: 'play', dur: 2.61, from: 51.85, to: 54.46, view: [[0, 1000, 540, 1]], shots: [{ kick: 52.45, net: 54.15 }] },
 
       // ⑩ 总结：中路锁死 → 持球牵制 → 无球跑位
       {
