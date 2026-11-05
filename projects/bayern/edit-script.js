@@ -127,11 +127,11 @@ export function buildScript(D) {
 
       // ⑥ 第二球：球入网 → 拜仁禁区前沿传切
       {
-        type: 'play', dur: 5.15, from: 39.05, to: 43.6, cutFlash: true, track: 'r2b',
+        type: 'play', dur: 5.525, from: 39.62, to: 43.6, cutFlash: true, track: 'r2b',
         view: [[0, 1000, 540, 1], [5.15, 900, 540, 1.05]],
         items: [
-          { type: 'pass', points: [D.pass2.w17_pass, D.pass2.laimer_recv], at: 3.0, dur: 1.2 },
-          { type: 'label', anchor: D.pass2.laimer_recv, text: '禁区前沿 · 短传渗透', at: 3.8, dy: -140, dx: -40 },
+          { type: 'pass', points: [D.pass2.w17_pass, D.pass2.laimer_recv], at: 3.25, dur: 1.2 },
+          { type: 'label', anchor: D.pass2.laimer_recv, text: '禁区前沿 · 短传渗透', at: 4.05, dy: -140, dx: -40 },
         ],
       },
       // ⑦ 定格③：无球跑动
