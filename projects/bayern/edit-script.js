@@ -56,7 +56,7 @@ export function buildScript(D) {
       tag: '1分钟战术拆解 # TACTICAL BREAKDOWN',
       line1: '别以为拜仁遇到密集防守', line2: '只会下底传中？',
       at: 0.0, line1At: 0.06, line2At: 0.3, top: 600, scale: 0.78,
-      en: { text: 'Twice, Bayern broke it open — and saw straight through Atlético\'s wall.', at: 2.68, cps: 26 },
+      en: { text: 'Twice, Bayern broke it open, and saw straight through Atlético\'s wall.', at: 2.68, cps: 26 },
       out: 5.2,
     },
     slow: [

@@ -46,7 +46,7 @@ export class EditBoard extends FootageBoard {
     // 位置和大小按画面空位自由设置：top / left（1080 高基准像素）、scale（整块缩放）
     const S = O.scale ?? 0.8;
     const oy = (O.top ?? 250) * U;
-    const X = (O.left ?? 56) * U, yTag = oy, y1 = oy + 95 * U * S, y2 = oy + 180 * U * S;
+    const X = (O.left ?? 56) * U, yTag = oy, y1 = oy + 108 * U * S, y2 = oy + 193 * U * S;
     ctx.save();
     ctx.globalAlpha = 1 - outK;
     // 左侧压暗，保证可读
@@ -56,9 +56,10 @@ export class EditBoard extends FootageBoard {
     ctx.fillStyle = g; ctx.fillRect(-60 * U, oy - 75 * U, W, (O.en ? 430 : 280) * U * S + 60 * U);
     ctx.restore();
     // 标签胶囊：光标 → 描边拉开 → 打字
-    ctx.font = `800 ${24 * U * S}px 'Noto Sans SC', sans-serif`;
+    const TS = O.tagScale ?? 1.45;   // 胶囊标签相对缩放（用户要求放大）
+    ctx.font = `800 ${24 * U * S * TS}px 'Noto Sans SC', sans-serif`;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    const tagW = ctx.measureText(O.tag).width + 40 * U * S, tagH = 40 * U * S;
+    const tagW = ctx.measureText(O.tag).width + 40 * U * S * TS, tagH = 40 * U * S * TS;
     const open = ease.out(prog(k, 0.04, 0.35));
     const w = Math.max(3 * U, tagW * open);
     ctx.strokeStyle = '#f4f7f5'; ctx.lineWidth = 2.5 * U;
@@ -67,7 +68,7 @@ export class EditBoard extends FootageBoard {
     const nChars = Math.floor([...O.tag].length * prog(k, 0.15, 0.4));
     ctx.fillStyle = '#f4f7f5';
     ctx.save(); ctx.beginPath(); ctx.rect(X, yTag - tagH, w, tagH * 2); ctx.clip();
-    ctx.fillText([...O.tag].slice(0, nChars).join(''), X + 20 * U * S, yTag + 1 * U); ctx.restore();
+    ctx.fillText([...O.tag].slice(0, nChars).join(''), X + 20 * U * S * TS, yTag + 1 * U); ctx.restore();
     // 两行大字
     const line = (text, y, color, at, fs) => {
       const p = prog(k, at, 0.22); if (p <= 0) return null;
