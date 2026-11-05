@@ -138,8 +138,10 @@ export class EditBoard extends FootageBoard {
     const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
     for (const seg of this.fs.segments) {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
-      if (seg.cutFlash) add(seg.start, 'whoosh', 0.7);
+      if (seg.cutFlash || seg.whipIn) add(seg.start, 'whoosh', 0.6);
+      if (seg.whipOut) add(seg.end - seg.whipOut, 'whoosh', 0.9);
       if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
+      if (seg.hold) { add(seg.start + seg.hold.at, 'freeze', 1.0); add(seg.start + seg.hold.at, 'boom', 0.8); }
       if (false) {
         add(seg.start + seg.title.at, 'boom', 1.0); add(seg.start + seg.title.at, 'hit', 1.0);
         if (seg.title.strike) { add(seg.start + seg.title.strike.at, 'swish', 1.2); add(seg.start + seg.title.strike.at + 0.12, 'pop', 1.0); }
@@ -169,6 +171,11 @@ export class EditBoard extends FootageBoard {
     const out = [];
     for (const e of ev) if (e.kind === 'key' || !out.some((o) => o.kind === e.kind && Math.abs(o.t - e.t) < 0.07)) out.push(e);
     return out;
+  }
+
+  speedAt(seg, lt) {
+    if (seg.hold && lt >= seg.hold.at - 0.06) return 1;
+    return super.speedAt(seg, lt);
   }
 
   /** 某个时刻需要的图片 key（渲染前先加载） */
@@ -220,7 +227,33 @@ export class EditBoard extends FootageBoard {
     const view = seg.view ? frames(seg.view, lt) : [this.srcW / 2, this.srcH / 2, 1];
     cam.set(tk ? tk.H : I3, this.srcW, view, this.srcH);
     const [dx, dy] = cam.toScreen(0, 0);
-    if (img) ctx.drawImage(img, dx, dy, this.srcW * cam.s, this.srcH * cam.s);
+    // 转场：whipIn（从放大+变焦模糊拉回）/ whipOut（急推+变焦模糊），cutFlash 自动当作轻量 whipIn
+    const W = this.canvas.width, Hc = this.canvas.height;
+    const wi = seg.whipIn ?? (seg.cutFlash ? 0.16 : 0), wo = seg.whipOut ?? 0;
+    let z = 1, wb = 0;
+    if (wi && lt < wi) { const p = 1 - ease.out(lt / wi); z = 1 + 0.28 * p; wb = p; }
+    if (wo && lt > seg.dur - wo) { const p = ease.inOut((lt - (seg.dur - wo)) / wo); z = 1 + 0.38 * p * p; wb = Math.max(wb, p); }
+    const drawAt = (scale, alpha) => {
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.translate(W / 2, Hc / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -Hc / 2);
+      ctx.drawImage(img, dx, dy, this.srcW * cam.s, this.srcH * cam.s);
+      ctx.restore();
+    };
+    if (img) {
+      drawAt(z, 1);
+      if (wb > 0.02) for (let i = 1; i <= 7; i++) drawAt(z * (1 + 0.035 * i * wb), 0.22 * wb);   // 径向变焦模糊
+    }
+    // 冻结悬念：hold = { at } 之后画面停住，闪白 → 去饱和压暗
+    if (seg.hold && lt >= seg.hold.at) {
+      const q = lt - seg.hold.at;
+      const f = Math.min(1, q / 0.12);
+      if (f < 1) { ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - f)})`; ctx.fillRect(0, 0, W, Hc); }
+      const d = ease.out(Math.min(1, q / 0.18));
+      ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${0.85 * d})`; ctx.fillRect(0, 0, W, Hc); ctx.restore();
+      const g = ctx.createRadialGradient(W / 2, Hc / 2, Hc * 0.15, W / 2, Hc / 2, Hc * 0.85);
+      g.addColorStop(0, `rgba(0,0,0,${0.45 * d})`); g.addColorStop(1, `rgba(0,0,0,${0.8 * d})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, Hc);
+    }
     if (seg.warm) {
       const a = 1 - prog(lt, 0, 0.5);
       if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${0.3 * a})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
@@ -232,11 +265,6 @@ export class EditBoard extends FootageBoard {
       this.drawItems(seg, lt, 'under');
       this.drawItems(seg, lt, 'over');
       ctx.restore();
-    }
-    // 片段之间的硬切加一点点白闪，节奏更利落
-    if (seg.cutFlash) {
-      const f = prog(lt, 0, 0.12);
-      if (f < 1) { ctx.fillStyle = `rgba(255,255,255,${0.35 * (1 - f)})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
     }
   }
 

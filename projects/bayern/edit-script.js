@@ -79,8 +79,10 @@ export function buildScript(D) {
         ],
         // （开场标题见 opener）
       },
-      { type: 'play', dur: 1.45, from: 19.75, to: 21.2, cutFlash: true, blackOut: 0.28, view: [[0, 960, 540, 1]] },
-      { type: 'play', dur: 1.36, from: 51.07, to: 52.43, cutFlash: true, blackOut: 0.28, view: [[0, 1000, 540, 1]] },
+      // 预告①：从定格急推出来 → 射门前急推模糊，直接甩进预告②
+      { type: 'play', dur: 1.45, from: 19.6, to: 21.05, whipIn: 0.2, whipOut: 0.22, view: [[0, 960, 540, 1]] },
+      // 预告②：从模糊拉回 → 起脚前冻结、闪白、去色压暗（悬念），不展示进球
+      { type: 'play', dur: 1.36, ramp: [[0, 51.27], [1.06, 52.33], [1.36, 52.33]], whipIn: 0.2, hold: { at: 1.06 }, view: [[0, 1000, 540, 1], [1.06, 1000, 540, 1.04]] },
 
       // ② 第一球：推进到定格①
       { type: 'play', dur: 1.56, from: 8.44, to: 10.0, cutFlash: true, view: [[0, 960, 540, 1], [1.56, 900, 540, 1]] },
