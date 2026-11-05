@@ -76,6 +76,8 @@ python3 scripts/track_clip.py <项目> r2b K2.json 43.6 41.5            # 往前
 
 所有段落时长之和 = 口播时长（检查：`node -e` 累加 `dur`）。慢放段先跑 `slowmo.sh`，并在脚本 `slow` 里登记。
 
+写之前先做**节奏规划**：按口播逐句决定用正常原片、慢放还是定格，统计三者占比，落在 `references/style-guide.md` 的区间内（定格 10–25%、慢放 30–50%、原片 30–50%），结尾升华用完整进球配合。
+
 ### 7. 检查 → 出片
 ```bash
 node scripts/render.mjs <项目> --still 3,9,15,24,33,41,47,55   # 看截图：取景、标签出画、遮挡
