@@ -30,15 +30,17 @@
     if (capture) document.body.classList.add('capture');
     const load = (src) => new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = src; });
     const [H1, H2] = await Promise.all(['assets/H1.json', 'assets/H2.json'].map((u) => fetch(u).then((r) => r.json()).then((j) => j.H)));
-    const script = buildScript(H1, H2);
+    const track = await fetch('assets/track.json').then((r) => r.json());
+    const script = buildScript(H1, H2, track);
     const frames = await Promise.all(Array.from({ length: 192 }, (_, i) => load(`assets/frames/f${String(i + 1).padStart(4, '0')}.jpg`)));
-    const [freeze1, freeze2] = await Promise.all([load('assets/freeze1_hd.jpg'), load('assets/freeze2_hd.jpg')]);
-    const text = script.subtitles.map((s) => s.text).join('') + '定格比赛原片库尔图瓦接球即发动卢卡库在画面左侧中场左路近身防守右路穆尼耶德布劳内无人盯防中路空间继续向前带球NEO定格推演';
+    const slow = await Promise.all(Array.from({ length: 154 }, (_, i) => load(`assets/slow/s${String(i + 1).padStart(4, '0')}.jpg`)));
+    const [freeze1, freeze2] = await Promise.all([load('assets/freeze1_ai.jpg'), load('assets/freeze2_ai.jpg')]);
+    const text = script.subtitles.map((s) => s.text).join('') + '定格比赛原片库尔图瓦接球即发动手抛球持球推进慢放卢卡库在左侧中场左路近身防守右路穆尼耶德布劳内无人盯防中路空间继续向前带球NEO定格推演';
     await Promise.all(['700', '800', '900'].map((w) => document.fonts.load(`${w} 40px "Noto Sans SC"`, text).catch(() => {})));
     await document.fonts.ready;
 
     const canvas = document.getElementById('c');
-    const board = new FootageBoard(canvas, script, { frames, freeze1, freeze2 });
+    const board = new FootageBoard(canvas, script, { frames, slow, freeze1, freeze2 });
     board.script.brand = script.brand;
     window.neo = { duration: board.duration, renderAt: (t) => board.render(t), ready: true };
 

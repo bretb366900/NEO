@@ -8,3 +8,5 @@ footage/assets/*.jpg
 footage/assets/*.m4a
 footage/*.png
 neo-freeze-demo.mp4
+footage/assets/slow/
+__pycache__/

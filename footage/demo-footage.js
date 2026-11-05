@@ -4,7 +4,7 @@
  * 坐标单位：米（球场坐标，原点中圈，比利时向 −x 进攻）。
  * 球员位置由定格帧的脚下像素经标定换算而来（见 calibrate.py）。
  */
-export function buildScript(H1, H2) {
+export function buildScript(H1, H2, track) {
   // 定格 ①（原片 82.30s，库尔图瓦刚把球抛出）
   const F1 = {
     courtois: [36.86, -0.8], ball: [34.94, -3.01], kdb: [34.4, -8.48],
@@ -20,6 +20,8 @@ export function buildScript(H1, H2) {
     brand: { name: 'NEO', tag: '定格推演' },
     fps: 30,
     frameStart: 80.0,
+    slowStart: 82.30, slowFps: 90,   // 慢放插帧（90fps）
+    track,                           // 原片逐帧标定 + 球员/足球跟踪（track.py 生成）
     fadeOut: 0.3,
     // 口播字幕（时间与原视频口播一致）
     subtitles: [
@@ -56,28 +58,40 @@ export function buildScript(H1, H2) {
           { pos: F1.kdb, at: 6.6, h: 130 },
         ],
         offscreen: [
-          { y: 560, text: '卢卡库 · 在画面左侧中场', at: 2.7, until: 3.7 },
+          { y: 520, text: '卢卡库 · 在左侧中场', at: 2.7, until: 3.7 },
         ],
         items: [
           { type: 'ripple', center: F1.ball, r: 3, at: 0.4, until: 2.4 },
-          { type: 'ring', center: F1.courtois, r: 2.2, color: 'lime', at: 0.4, dur: 0.6, until: 2.4 },
-          { type: 'label', anchor: F1.courtois, text: '库尔图瓦 · 接球即发动', at: 0.7, dy: -150, until: 2.4 },
+          { type: 'footring', center: F1.courtois, r: 1.4, at: 0.4, dur: 0.6, until: 2.4 },
+          { type: 'label', anchor: F1.courtois, text: '库尔图瓦 · 接球即发动', at: 0.7, dy: -130, dx: 60, until: 2.4 },
 
-          { type: 'ring', center: F1.chadli, r: 1.6, color: 'lime', at: 3.9, dur: 0.5, until: 6.3 },
-          { type: 'ring', center: F1.jpChadli, r: 1.6, color: 'red', at: 4.0, dur: 0.5, until: 6.3 },
+          { type: 'footring', center: F1.chadli, r: 1.2, at: 3.9, dur: 0.5, until: 6.3 },
+          { type: 'footring', center: F1.jpChadli, r: 1.2, color: 'red', at: 4.0, dur: 0.5, until: 6.3 },
           { type: 'run', points: [F1.jpChadli, F1.chadli], color: 'red', arrow: false, at: 4.2, dur: 0.4, until: 6.3 },
-          { type: 'label', anchor: F1.chadli, text: '左路 · 近身防守', color: 'red', at: 4.4, dy: 70, dx: 40, until: 6.3 },
-          { type: 'ring', center: F1.meunier, r: 1.6, color: 'lime', at: 4.6, dur: 0.5, until: 6.3 },
-          { type: 'label', anchor: F1.meunier, text: '右路 · 穆尼耶', at: 4.8, dy: -150, dx: 120, until: 6.3 },
+          { type: 'label', anchor: F1.chadli, text: '左路 · 近身防守', color: 'red', at: 4.4, dy: 40, dx: -60, until: 6.3 },
+          { type: 'footring', center: F1.meunier, r: 1.2, at: 4.6, dur: 0.5, until: 6.3 },
+          { type: 'label', anchor: F1.meunier, text: '右路 · 穆尼耶', at: 4.8, dy: 40, dx: 150, until: 6.3 },
 
-          { type: 'ring', center: F1.kdb, r: 3.2, color: 'lime', at: 6.8, dur: 0.8 },
-          { type: 'label', anchor: F1.kdb, text: '德布劳内 · 无人盯防', at: 7.2, dy: -175 },
+          { type: 'footring', center: F1.kdb, r: 1.3, at: 6.7, dur: 0.6 },
+          { type: 'ring', center: F1.kdb, r: 3.6, color: 'lime', at: 7.0, dur: 0.8 },
+          { type: 'label', anchor: F1.kdb, text: '德布劳内 · 无人盯防', at: 7.2, dy: -150, dx: -40 },
           { type: 'run', points: [F1.ball, [34.6, -7.6]], at: 8.2, dur: 0.8 },
         ],
       },
 
-      // 11.8–16.5s 原片：手抛球 → 德布劳内持球推进（0.85 倍速）
-      { type: 'play', dur: 4.7, from: 82.3, to: 86.3, warm: true },
+      // 11.8–16.5s 原片：手抛球慢放（0.55×）→ 德布劳内接球后恢复速度推进
+      {
+        type: 'play', dur: 4.7, from: 82.3, to: 86.3, warm: true,
+        // 变速曲线 [局部时间, 原视频时间]
+        ramp: [[0, 82.30], [2.2, 83.50], [2.6, 83.88], [4.7, 86.30]],
+        items: [
+          { type: 'footring', center: 'kdb', r: 1.3, at: 0.1, dur: 0.5 },
+          { type: 'ballpass', from: [34.9, -3.14], at: 0.15, until: 3.0 },
+          { type: 'label', anchor: [34.9, -3.14], text: '库尔图瓦 · 手抛球', at: 0.3, dy: 50, dx: 60, until: 1.8 },
+          { type: 'trail', id: 'kdb', fromSrc: 83.82, at: 2.55, dur: 0.3, width: 3 },
+          { type: 'label', anchor: 'kdb', text: '德布劳内 · 持球推进', at: 2.7, dy: -130, dx: 40 },
+        ],
+      },
 
       // 16.5–20.5s 定格 ②
       {
@@ -85,13 +99,13 @@ export function buildScript(H1, H2) {
         view: [[0, 1180, 640, 1.0], [1.5, 1250, 560, 1.18], [4.0, 1230, 560, 1.24]],
         spots: [{ pos: F2.kdb, at: 0.15, h: 150 }],
         items: [
-          { type: 'ring', center: F2.kdb, r: 2.2, color: 'lime', at: 0.2, dur: 0.5 },
+          { type: 'footring', center: F2.kdb, r: 1.3, at: 0.2, dur: 0.5 },
           { type: 'zone', points: [[-1.8, -7.2], [-8.2, -7.2], [-8.2, 4.2], [-1.8, 4.2]], at: 0.6, dur: 0.7 },
-          { type: 'label', anchor: [-5, -7.2], text: '中路空间', at: 1.0, dy: -14, leader: false },
-          { type: 'ring', center: F2.jpA, r: 1.8, color: 'red', at: 1.4, dur: 0.5 },
-          { type: 'ring', center: F2.jpC, r: 1.8, color: 'red', at: 1.5, dur: 0.5 },
+          { type: 'label', anchor: [-5, -7.2], text: '中路空间', at: 1.0, dy: -10, leader: false },
+          { type: 'footring', center: F2.jpA, r: 1.2, color: 'red', at: 1.4, dur: 0.5 },
+          { type: 'footring', center: F2.jpC, r: 1.2, color: 'red', at: 1.5, dur: 0.5 },
           { type: 'pass', points: [[-1.0, -2.6], [-4.5, -2.0], [-7.4, -1.3]], curve: true, at: 2.0, dur: 1.0 },
-          { type: 'label', anchor: [-7.4, -1.3], text: '继续向前带球', at: 2.6, dy: 72, dx: -10 },
+          { type: 'label', anchor: [-7.4, -1.3], text: '继续向前带球', at: 2.6, dy: 40, dx: -20 },
         ],
       },
     ],
