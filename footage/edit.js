@@ -80,10 +80,10 @@ export class EditBoard extends FootageBoard {
       // 拖影
       if (p < 1) { ctx.globalAlpha *= 0.35 * (1 - e); ctx.fillStyle = color; ctx.fillText(text, X + dx - 30 * U * (1 - e), y); ctx.globalAlpha /= 0.35 * (1 - e) || 1; }
       ctx.globalAlpha *= e;
-      ctx.lineWidth = 9 * U; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16 * U;
-      ctx.strokeText(text, X + dx, y); ctx.shadowBlur = 0;
+      // 不描边：只用柔和投影保证可读
+      ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 14 * U; ctx.shadowOffsetY = 2 * U;
       ctx.fillStyle = color; ctx.fillText(text, X + dx, y);
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.restore();
       return fs;
     };
