@@ -1,0 +1,36 @@
+:root {
+  --bg: #07090a;
+  --panel: #12181a;
+  --line: #243034;
+  --text: #e9efec;
+  --muted: #8c9a96;
+  --lime: #d4ff3a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 16px; gap: 12px; }
+
+.stage { width: 100%; max-width: min(1200px, calc((100vh - 170px) * var(--ar, 1.3333))); }
+canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #0a0e0f;
+  box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+
+.controls { width: 100%; max-width: 1200px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.controls input[type=range] { flex: 1 1 200px; accent-color: var(--lime); }
+.time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 92px; }
+.btn, select { background: #1a2225; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.btn:hover, select:hover { border-color: var(--lime); }
+.btn.primary { background: var(--lime); color: #0b0f10; border-color: var(--lime); font-weight: 800; min-width: 44px; }
+.btn.rec { background: #ff5247; border-color: #ff5247; color: #fff; }
+
+.scenes { width: 100%; max-width: 1200px; margin: 0; padding: 0; list-style: none; display: flex; gap: 6px; flex-wrap: wrap; }
+.scenes li { font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.scenes li.on { color: #0b0f10; background: var(--lime); border-color: var(--lime); font-weight: 700; }
+
+body.capture { padding: 0; }
+body.capture .controls, body.capture .scenes { display: none; }
+body.capture .stage { max-width: none; }
+body.capture canvas { border-radius: 0; box-shadow: none; }

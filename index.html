@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tactic Board Motion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="board" width="1440" height="1080"></canvas>
+  </main>
+
+  <section class="controls" id="controls">
+    <button id="play" class="btn primary" aria-label="播放/暂停">▶</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="进度" />
+    <span id="time" class="time">0.0 / 0.0s</span>
+    <select id="speed" aria-label="速度">
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2×</option>
+    </select>
+    <select id="ratio" aria-label="画幅">
+      <option value="1440x1080">4:3</option>
+      <option value="1920x1080">16:9</option>
+      <option value="1080x1350">4:5</option>
+      <option value="1080x1920">9:16</option>
+    </select>
+    <button id="record" class="btn">⏺ 导出 WebM</button>
+  </section>
+  <ol class="scenes" id="scenes"></ol>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
