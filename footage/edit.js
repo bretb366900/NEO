@@ -53,7 +53,7 @@ export class EditBoard extends FootageBoard {
     const g = ctx.createLinearGradient(0, 0, W * 0.75, 0);
     g.addColorStop(0, `rgba(0,0,0,${0.55 * Math.min(1, k / 0.2)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save(); ctx.filter = `blur(${50 * U}px)`;
-    ctx.fillStyle = g; ctx.fillRect(-60 * U, oy - 75 * U, W, (O.en ? 330 : 280) * U * S + 60 * U);
+    ctx.fillStyle = g; ctx.fillRect(-60 * U, oy - 75 * U, W, (O.en ? 430 : 280) * U * S + 60 * U);
     ctx.restore();
     // 标签胶囊：光标 → 描边拉开 → 打字
     ctx.font = `800 ${24 * U * S}px 'Noto Sans SC', sans-serif`;
@@ -89,22 +89,36 @@ export class EditBoard extends FootageBoard {
     const fs = (O.size ?? 66) * U * S;
     line(O.line1, y1, '#f4f7f5', O.line1At ?? 0.06, fs);
     const L2 = line(O.line2, y2, '#d4ff3a', O.line2At ?? 0.3, fs);
-    // 英文逐字打出（配打字声），带闪烁光标
+    // 英文逐字打出（配打字声），按宽度自动分 2–3 行，带闪烁光标
     const E = O.en;
     if (E && k >= E.at) {
       const n = Math.min(E.text.length, Math.floor((k - E.at) * (E.cps ?? 26)));
-      const efs = (E.size ?? 30) * U * S;
-      ctx.font = `600 ${efs}px 'Noto Sans SC', 'Helvetica Neue', Arial, sans-serif`;
+      const efs = (E.size ?? 42) * U * S;
+      ctx.font = `700 ${efs}px 'Noto Sans SC', 'Helvetica Neue', Arial, sans-serif`;
       ctx.textBaseline = 'middle';
-      const ye = y2 + 78 * U * S;
-      const shown = E.text.slice(0, n);
-      ctx.lineWidth = 6 * U * S; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineJoin = 'round';
-      ctx.strokeText(shown, X, ye);
-      ctx.fillStyle = 'rgba(244,247,245,0.92)'; ctx.fillText(shown, X, ye);
+      // 按单词换行（先用完整文本排版，打字时行位置不跳）
+      const maxW = (E.maxWidth ?? 820) * U * S;
+      const lines = []; let cur = '', start = 0;
+      for (const word of E.text.split(' ')) {
+        const tryLine = cur ? cur + ' ' + word : word;
+        if (ctx.measureText(tryLine).width > maxW && cur) { lines.push([start, cur]); start += cur.length + 1; cur = word; }
+        else cur = tryLine;
+      }
+      lines.push([start, cur]);
+      const lh = efs * 1.3, ye0 = y2 + 82 * U * S;
+      ctx.lineWidth = 7 * U * S; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineJoin = 'round';
+      let cx = X, cy = ye0;
+      lines.forEach(([st, txt], li) => {
+        const m = Math.max(0, Math.min(txt.length, n - st));
+        if (m <= 0 && li > 0) return;
+        const shown = txt.slice(0, m), y = ye0 + li * lh;
+        ctx.strokeText(shown, X, y);
+        ctx.fillStyle = 'rgba(244,247,245,0.95)'; ctx.fillText(shown, X, y);
+        if (m > 0 || li === 0) { cx = X + ctx.measureText(shown).width + 5 * U * S; cy = y; }
+      });
       const typing = n < E.text.length;
       if (typing || Math.floor(k * 2.4) % 2 === 0) {
-        const cx = X + ctx.measureText(shown).width + 4 * U * S;
-        ctx.fillStyle = '#d4ff3a'; ctx.fillRect(cx, ye - efs * 0.55, 3 * U * S, efs * 1.1);
+        ctx.fillStyle = '#d4ff3a'; ctx.fillRect(cx, cy - efs * 0.55, 3.5 * U * S, efs * 1.1);
       }
     }
     ctx.restore();
@@ -146,7 +160,7 @@ export class EditBoard extends FootageBoard {
       add(O.at + 0.04, 'whoosh', 0.8); add(O.at + 0.06, 'pop', 0.8); add(O.at + (O.line2At ?? 0.3), 'hit', 0.9);
       if (O.en) {
         const E = O.en, cps = E.cps ?? 26;
-        [...E.text].forEach((c, i) => { if (c !== ' ') add(O.at + E.at + i / cps, 'key', 0.55 + 0.2 * ((i * 7) % 3) / 2); });
+        [...E.text].forEach((c, i) => { if (c !== ' ') add(O.at + E.at + i / cps, 'key', 0.85 + 0.15 * ((i * 7) % 3) / 2); });
       }
     }
     ev.sort((a, b) => a.t - b.t);
