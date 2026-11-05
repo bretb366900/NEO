@@ -1,0 +1,63 @@
+# edit-script.js 字段说明
+
+`export function buildScript(D)`，`D` 是项目的 `data.json`（`tracks`、你放进去的标定 `K1`/`K2`、口播时间 `vo` 等）。返回：
+
+```js
+{
+  brand: { name: 'NEO', tag: '定格推演' },
+  fps: 30, frameCount: 1653, srcW: 1920, srcH: 1080,   // frameCount 来自 prepare.sh 输出
+  fadeOut: 0.35, showSubtitles: false,
+  slow: [{ dir: 'slow1', start: 10.0, fps: 90, count: 244 }],  // slowmo.sh 生成的插帧
+  tracks: D.tracks,
+  subtitles: D.vo.map((v) => ({ at: v.start, text: v.text })), // 仅作参考
+  segments: [ ... ],                                           // 依次播放，dur 之和 = 口播时长
+}
+```
+
+## 段落
+
+### play（原片）
+| 字段 | 说明 |
+| --- | --- |
+| `dur` | 成片里占的秒数 |
+| `from` / `to` | 原视频起止秒（匀速）；或用 `ramp: [[局部秒, 原视频秒], ...]` 变速（慢放） |
+| `view` | 取景关键帧 `[[局部秒, 中心x, 中心y, 缩放]]`，坐标是原图像素，缩放 1 = 铺满 |
+| `track` | 跟踪名（data.json 里的 tracks 键），有它图元才能贴地、`'kane'` 这类 id 才能跟人 |
+| `items` | 图元（同下），点位可以写跟踪球员 id 字符串 |
+| `shots` | `[{kick, net}]` 原视频秒，用于射门/进网音效 |
+| `cutFlash` | 切入时轻微白闪 + whoosh |
+| `blackOut` | 段尾黑屏秒数（开头预告进球用） |
+| `warm` | 从定格恢复时画面回暖 |
+
+慢放：`ramp` 斜率 < 0.85 时右上角自动显示“慢放 x×”；慢放区间必须有插帧（`slow`）。
+
+### freeze（定格）
+| 字段 | 说明 |
+| --- | --- |
+| `image` | 帧路径，如 `` `frames/f${String(Math.round(t*30)+1).padStart(5,'0')}.jpg` `` |
+| `H` | 该帧的单应矩阵：标定帧用 `K.H`；跟踪段中间帧用 `tracks[name].H[k]` |
+| `clock` | 右上角显示的比赛时间（看记分牌） |
+| `view` | 推拉关键帧，同上 |
+| `exit` | 结束前淡出线条 |
+| `items` | 图元 |
+
+## 图元 items（坐标：球场米，或跟踪球员 id）
+共同字段：`at` 出现时间（段内秒）、`dur` 出现动画时长（`dur: 0.01` 表示“直接显示、不发音效”，用于复用上一段已画的线）、`until` 开始淡出时间。
+
+| type | 关键字段 | 用途 |
+| --- | --- | --- |
+| `footring` | `center`, `r`(≈1.0–1.3), `color` | 脚下光圈 |
+| `pass` | `points`, `curve`/`bend`, `arrow`, `nodes` | 发光实线传球 |
+| `run` | `points`, `color`, `width` | 流动虚线跑位 / 防守移动（红） |
+| `trail` | `id`, `fromSrc` | 慢放中球员走过的轨迹 |
+| `ballpass` | `from` | 跟着足球生长的传球线（需跟踪足球） |
+| `zone` | `points`(多边形), `color`, `fill` | 区域 / 空间 |
+| `ring` | `center`, `r`, `shrink`, `fill`, `color` | 包围圈 |
+| `measure` | `a`, `b`, `color` | 两点测距双箭头 |
+| `cross` | `pos` | 红叉（被破坏） |
+| `ripple` | `center`, `r` | 扩散波纹 |
+| `lane` | `from`, `to`, `block` | 被封锁的出球线路 |
+| `label` | `anchor`, `text`(`A · B`), `dx`, `dy`, `color`, `leader` | 胶囊标签，`dy` 为屏幕像素（1080 高基准），负数在上 |
+
+## 新增图元
+在 `lib/edit.js` 的 `EditBoard` 里加 `draw_<type>(it, p, et)`（`p` 为出现进度 0–1，`et` 为出现后经过的秒数），用 `this.cam.project(x, y)` 把球场米转为屏幕坐标；需要音效就在 `sfxEvents()` 的映射表里加一项。
