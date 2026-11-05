@@ -1,5 +1,5 @@
 {
-  "name": "tactic-board-motion",
+  "name": "neo",
   "version": "1.0.0",
   "description": "足球战术板动效引擎：3D 透视球场、发光传球线、跑位箭头、小地图与字幕，纯 Canvas 实现",
   "type": "module",

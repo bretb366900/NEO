@@ -11,8 +11,8 @@
 ## 快速开始
 
 ```bash
-git clone <your-repo-url> tactic-board-motion
-cd tactic-board-motion
+git clone <your-repo-url> NEO
+cd NEO
 npx http-server -c-1 .     # 任意静态服务器都可以（ES Module 不能用 file:// 打开）
 ```
 
