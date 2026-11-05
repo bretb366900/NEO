@@ -14,6 +14,19 @@
 }
 ```
 
+## 开场标题 opener（可选）
+```js
+opener: {
+  tag: '1分钟战术拆解 # TACTICAL BREAKDOWN',
+  line1: '别以为拜仁遇到密集防守', line2: '只会下底传中？',
+  at: 0.0, line1At: 0.06, line2At: 0.3,
+  top: 740, left: 56, scale: 0.78,        // 位置/大小按画面空位调整（1080 高基准）
+  en: { text: "Twice, Bayern broke it open — and saw straight through Atlético's wall.", at: 2.68, cps: 26 },
+  out: 5.2,                                 // 开始淡出的时间（成片秒）
+}
+```
+段落还可以用 `clip: { dir: 'cframes', count, fps }` 引用另一段补充素材的帧（先把它抽帧到项目里的该目录）。
+
 ## 段落
 
 ### play（原片）

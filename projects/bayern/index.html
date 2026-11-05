@@ -31,7 +31,7 @@
         if (cache.size > 40) cache.delete(cache.keys().next().value);
       },
     };
-    const text = script.segments.flatMap((s) => (s.items || []).filter((i) => i.text).map((i) => i.text)).join('') + '定格比赛原片慢放NEO定格推演';
+    const text = script.segments.flatMap((s) => [...(s.items || []).filter((i) => i.text).map((i) => i.text), s.title ? s.title.text : '']).join('') + (script.opener ? script.opener.tag + script.opener.line1 + script.opener.line2 : '') + '定格比赛原片慢放NEO定格推演';
     await Promise.all(['700', '800', '900'].map((w) => document.fonts.load(`${w} 40px "Noto Sans SC"`, text).catch(() => {})));
     await document.fonts.ready;
     const board = new EditBoard(document.getElementById('c'), script, loader);

@@ -51,13 +51,15 @@ if (still != null) {
 } else {
   const out = path.join(root, arg('out', 'out/bayern-breakdown.mp4'));
   const duration = await page.evaluate(() => window.neo.duration);
-  const total = Math.round(duration * fps);
+  // --range a,b：只渲染一段（预览用）
+  const [ra, rb] = (arg('range', `0,${duration}`)).split(',').map(Number);
+  const total = Math.round((rb - ra) * fps);
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
-    '-i', path.join(root, 'projects/bayern/mix.wav'), '-map', '0:v', '-map', '1:a', '-shortest',
+    '-ss', String(ra), '-t', String(rb - ra), '-i', path.join(root, 'projects/bayern/mix.wav'), '-map', '0:v', '-map', '1:a', '-shortest',
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-c:a', 'aac', '-b:a', '192k', out],
     { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let i = 0; i < total; i++) {
-    await page.evaluate(async (x) => await window.neo.renderAt(x), i / fps);
+    await page.evaluate(async (x) => await window.neo.renderAt(x), ra + i / fps);
     const buf = await canvas.screenshot({ type: 'jpeg', quality: 95 });
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
   }

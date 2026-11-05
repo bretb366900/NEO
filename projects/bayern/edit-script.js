@@ -9,6 +9,7 @@
  *   51.57 中路锁死  53.58 持球牵制  56.35 无球跑位  58.30 战术布局  → 60.1
  */
 export function buildScript(D) {
+  const CROSS = { dir: 'cframes', count: 350, fps: 30 };   // 补充素材：拜仁下底传中（cross.mp4）
   const T = D.tracks;
   // 某段跟踪在原视频时间 src 时某球员的位置
   const at = (name, id, src) => {
@@ -50,6 +51,14 @@ export function buildScript(D) {
     brand: { name: 'NEO', tag: '定格推演' },
     fps: 30, frameCount: 1653, srcW: 1920, srcH: 1080,
     fadeOut: 0.35, showSubtitles: false,
+    // 开场标题：悬浮在画面上，口播说到“拜仁这两次破局”时划掉“下底传中”
+    opener: {
+      tag: '1分钟战术拆解 # TACTICAL BREAKDOWN',
+      line1: '别以为拜仁遇到密集防守', line2: '只会下底传中？',
+      at: 0.0, line1At: 0.06, line2At: 0.3, top: 740, scale: 0.78,
+      en: { text: 'Twice, Bayern broke it open — and saw straight through Atlético\'s wall.', at: 2.68, cps: 26 },
+      out: 5.2,
+    },
     slow: [
       { dir: 'slow1', start: 10.0, fps: 90, count: 244 },
       { dir: 'slow2', start: 44.8, fps: 90, count: 154 },
@@ -58,10 +67,20 @@ export function buildScript(D) {
     tracks: T,
     subtitles: D.vo.map((v) => ({ at: v.start, text: v.text })),
     segments: [
-      // ① 开场：密集防守 → 两个进球的瞬间
-      { type: 'play', dur: 2.68, from: 32.0, to: 34.68, view: [[0, 900, 540, 1.0], [2.68, 960, 540, 1.06]] },
-      { type: 'play', dur: 1.6, from: 19.6, to: 21.2, cutFlash: true, blackOut: 0.28, view: [[0, 960, 540, 1]] },
-      { type: 'play', dur: 1.43, from: 51.0, to: 52.43, cutFlash: true, blackOut: 0.28, view: [[0, 1000, 540, 1]] },
+      // ① 开场：真实传中 → 定格画线 → 反问大字砸下 → “下底传中”被划掉 → 两球预告（射门前黑屏）
+      { type: 'play', dur: 1.3, from: 2.9, to: 4.2, clip: CROSS, view: [[0, 900, 520, 1.0], [1.3, 860, 430, 1.26]] },
+      {
+        type: 'freeze', dur: 1.6, image: 'cframes/f00127.jpg', H: D.KC, clock: '22:34',
+        view: [[0, 860, 430, 1.26], [1.6, 860, 425, 1.3]],
+        items: [
+          { type: 'pass', points: [[38.6, -1.4], [51.4, -14.4]], bend: 0.18, color: 'red', at: 0.05, dur: 0.4 },
+          { type: 'zone', points: [[36, -20.16], [52.5, -20.16], [52.5, 20.16], [36, 20.16]], color: 'red', fill: 0.08, at: 0.1, dur: 0.35 },
+          ...[[45.05, -9.82], [42.67, 0.07], [49.64, -12.34], [41.49, -9.51]].map((p, i) => ({ type: 'footring', center: p, r: 1.0, color: 'red', at: 0.15 + i * 0.06, dur: 0.3 })),
+        ],
+        // （开场标题见 opener）
+      },
+      { type: 'play', dur: 1.45, from: 19.75, to: 21.2, cutFlash: true, blackOut: 0.28, view: [[0, 960, 540, 1]] },
+      { type: 'play', dur: 1.36, from: 51.07, to: 52.43, cutFlash: true, blackOut: 0.28, view: [[0, 1000, 540, 1]] },
 
       // ② 第一球：推进到定格①
       { type: 'play', dur: 1.56, from: 8.44, to: 10.0, cutFlash: true, view: [[0, 960, 540, 1], [1.56, 900, 540, 1]] },

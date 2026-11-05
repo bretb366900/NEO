@@ -18,3 +18,4 @@ projects/*/*.m4a
 projects/*/*.png
 bayern-breakdown.mp4
 projects/*/sfx.json
+projects/*/cframes/

@@ -325,7 +325,7 @@ export class FootageBoard extends Board {
 
   /** 胶囊标签（沿用引擎样式），字号放大到 30；支持屏幕坐标（画面外提示用） */
   draw_label(it, p) {
-    const size = it.size ?? 34;
+    const size = it.size ?? 38;
     if (!it.screen) {
       // 防止标签出画：估算胶囊宽度，必要时把 dx 往回收
       const w0 = this.resolve(it.anchor);

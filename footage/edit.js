@@ -29,6 +29,85 @@ export class EditBoard extends FootageBoard {
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       }
     }
+    this.drawOpener(t);
+  }
+
+  /**
+   * 开场标题（参考“战术拆解”类片头）：左上描边胶囊标签 + 两行左对齐大字。
+   * script.opener = { tag, line1, line2, at, line2At, strike: { line, from, to, at }, out }
+   * 标题悬浮在播放中的画面上（不需要定格）；胶囊从光标拉开、标签打字、第一行滑入、第二行带拖影滑入。
+   */
+  drawOpener(t) {
+    const O = this.fs.opener; if (!O || t < O.at) return;
+    const { ctx, U } = this; const { width: W, height: H } = this.canvas;
+    const k = t - O.at;
+    const outK = O.out != null ? prog(t, O.out, 0.3) : 0;
+    if (outK >= 1) return;
+    // 位置和大小按画面空位自由设置：top / left（1080 高基准像素）、scale（整块缩放）
+    const S = O.scale ?? 0.8;
+    const oy = (O.top ?? 250) * U;
+    const X = (O.left ?? 56) * U, yTag = oy, y1 = oy + 95 * U * S, y2 = oy + 180 * U * S;
+    ctx.save();
+    ctx.globalAlpha = 1 - outK;
+    // 左侧压暗，保证可读
+    const g = ctx.createLinearGradient(0, 0, W * 0.75, 0);
+    g.addColorStop(0, `rgba(0,0,0,${0.55 * Math.min(1, k / 0.2)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.filter = `blur(${50 * U}px)`;
+    ctx.fillStyle = g; ctx.fillRect(-60 * U, oy - 75 * U, W, (O.en ? 330 : 280) * U * S + 60 * U);
+    ctx.restore();
+    // 标签胶囊：光标 → 描边拉开 → 打字
+    ctx.font = `800 ${24 * U * S}px 'Noto Sans SC', sans-serif`;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const tagW = ctx.measureText(O.tag).width + 40 * U * S, tagH = 40 * U * S;
+    const open = ease.out(prog(k, 0.04, 0.35));
+    const w = Math.max(3 * U, tagW * open);
+    ctx.strokeStyle = '#f4f7f5'; ctx.lineWidth = 2.5 * U;
+    ctx.beginPath(); ctx.roundRect(X, yTag - tagH / 2, w, tagH, tagH / 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(8,10,12,0.55)'; ctx.fill();
+    const nChars = Math.floor([...O.tag].length * prog(k, 0.15, 0.4));
+    ctx.fillStyle = '#f4f7f5';
+    ctx.save(); ctx.beginPath(); ctx.rect(X, yTag - tagH, w, tagH * 2); ctx.clip();
+    ctx.fillText([...O.tag].slice(0, nChars).join(''), X + 20 * U * S, yTag + 1 * U); ctx.restore();
+    // 两行大字
+    const line = (text, y, color, at, fs) => {
+      const p = prog(k, at, 0.22); if (p <= 0) return null;
+      const e = ease.out(p);
+      ctx.save();
+      ctx.font = `900 ${fs}px 'Noto Sans SC', sans-serif`;
+      ctx.lineJoin = 'round';
+      const dx = (1 - e) * -40 * U;
+      // 拖影
+      if (p < 1) { ctx.globalAlpha *= 0.35 * (1 - e); ctx.fillStyle = color; ctx.fillText(text, X + dx - 30 * U * (1 - e), y); ctx.globalAlpha /= 0.35 * (1 - e) || 1; }
+      ctx.globalAlpha *= e;
+      ctx.lineWidth = 9 * U; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16 * U;
+      ctx.strokeText(text, X + dx, y); ctx.shadowBlur = 0;
+      ctx.fillStyle = color; ctx.fillText(text, X + dx, y);
+      ctx.restore();
+      return fs;
+    };
+    const fs = (O.size ?? 66) * U * S;
+    line(O.line1, y1, '#f4f7f5', O.line1At ?? 0.06, fs);
+    const L2 = line(O.line2, y2, '#d4ff3a', O.line2At ?? 0.3, fs);
+    // 英文逐字打出（配打字声），带闪烁光标
+    const E = O.en;
+    if (E && k >= E.at) {
+      const n = Math.min(E.text.length, Math.floor((k - E.at) * (E.cps ?? 26)));
+      const efs = (E.size ?? 30) * U * S;
+      ctx.font = `600 ${efs}px 'Noto Sans SC', 'Helvetica Neue', Arial, sans-serif`;
+      ctx.textBaseline = 'middle';
+      const ye = y2 + 78 * U * S;
+      const shown = E.text.slice(0, n);
+      ctx.lineWidth = 6 * U * S; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineJoin = 'round';
+      ctx.strokeText(shown, X, ye);
+      ctx.fillStyle = 'rgba(244,247,245,0.92)'; ctx.fillText(shown, X, ye);
+      const typing = n < E.text.length;
+      if (typing || Math.floor(k * 2.4) % 2 === 0) {
+        const cx = X + ctx.measureText(shown).width + 4 * U * S;
+        ctx.fillStyle = '#d4ff3a'; ctx.fillRect(cx, ye - efs * 0.55, 3 * U * S, efs * 1.1);
+      }
+    }
+    ctx.restore();
   }
 
   /** 原片段中原视频时间 src 对应的成片时间 */
@@ -46,6 +125,10 @@ export class EditBoard extends FootageBoard {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
       if (seg.cutFlash) add(seg.start, 'whoosh', 0.7);
       if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
+      if (false) {
+        add(seg.start + seg.title.at, 'boom', 1.0); add(seg.start + seg.title.at, 'hit', 1.0);
+        if (seg.title.strike) { add(seg.start + seg.title.strike.at, 'swish', 1.2); add(seg.start + seg.title.strike.at + 0.12, 'pop', 1.0); }
+      }
       for (const sh of seg.shots || []) {
         const k = this.outTime(seg, sh.kick), n = this.outTime(seg, sh.net);
         if (k > seg.start + 0.02 && k < seg.end) add(k, 'kick');
@@ -58,10 +141,18 @@ export class EditBoard extends FootageBoard {
         if (kind) add(t, kind, it.type === 'run' ? 0.5 : 0.8);
       }
     }
+    const O = this.fs.opener;
+    if (O) {
+      add(O.at + 0.04, 'whoosh', 0.8); add(O.at + 0.06, 'pop', 0.8); add(O.at + (O.line2At ?? 0.3), 'hit', 0.9);
+      if (O.en) {
+        const E = O.en, cps = E.cps ?? 26;
+        [...E.text].forEach((c, i) => { if (c !== ' ') add(O.at + E.at + i / cps, 'key', 0.55 + 0.2 * ((i * 7) % 3) / 2); });
+      }
+    }
     ev.sort((a, b) => a.t - b.t);
-    // 同类音效 70ms 内只保留一个，避免叠成噪音
+    // 同类音效 70ms 内只保留一个，避免叠成噪音（打字声除外）
     const out = [];
-    for (const e of ev) if (!out.some((o) => o.kind === e.kind && Math.abs(o.t - e.t) < 0.07)) out.push(e);
+    for (const e of ev) if (e.kind === 'key' || !out.some((o) => o.kind === e.kind && Math.abs(o.t - e.t) < 0.07)) out.push(e);
     return out;
   }
 
@@ -69,10 +160,15 @@ export class EditBoard extends FootageBoard {
   needs(t) {
     const seg = this.fs.segments[this.segAt(t)];
     if (seg.type === 'freeze') return [seg.image];
-    return [this.frameKey(this.srcTime(seg, t - seg.start))];
+    return [this.frameKey(this.srcTime(seg, t - seg.start), seg)];
   }
 
-  frameKey(src) {
+  frameKey(src, seg) {
+    // 段落可以来自另一段素材：seg.clip = { dir, count, fps }
+    if (seg && seg.clip) {
+      const c = seg.clip, i = Math.max(0, Math.min(c.count - 1, Math.round(src * (c.fps || 30))));
+      return `${c.dir}/f${String(i + 1).padStart(5, '0')}.jpg`;
+    }
     for (const s of this.fs.slow || []) {
       const k = Math.round((src - s.start) * s.fps);
       if (k >= 0 && k < s.count) return `${s.dir}/s${String(k + 1).padStart(4, '0')}.jpg`;
@@ -104,7 +200,7 @@ export class EditBoard extends FootageBoard {
     const { ctx, cam } = this;
     const src = this.srcTime(seg, lt);
     this.src = src;
-    const img = this.loader.get(this.frameKey(src));
+    const img = this.loader.get(this.frameKey(src, seg));
     const tk = seg.track ? this.trackAt(seg.track, src) : null;
     const view = seg.view ? frames(seg.view, lt) : [this.srcW / 2, this.srcH / 2, 1];
     cam.set(tk ? tk.H : I3, this.srcW, view, this.srcH);
@@ -129,6 +225,66 @@ export class EditBoard extends FootageBoard {
     }
   }
 
+  /**
+   * 开场反问大字：seg.title = { text, at, strike: { from, to, at }, out }
+   * 砸下（缩放回弹 + 震屏）→ 关键词被红线划掉 → 问号弹碎 → 整体淡出。
+   */
+  drawTitle(seg, lt) {
+    const T = seg.title; if (!T || lt < T.at) return;
+    const { ctx, U } = this; const { width: W, height: H } = this.canvas;
+    const k = lt - T.at;
+    const outK = T.out != null ? prog(lt, T.out, 0.18) : 0;
+    if (outK >= 1) return;
+    // 压暗背景
+    ctx.save();
+    ctx.fillStyle = `rgba(0,0,0,${0.42 * Math.min(1, k / 0.12) * (1 - outK)})`;
+    ctx.fillRect(0, 0, W, H);
+    const fs = (T.size ?? 118) * U;
+    ctx.font = `900 ${fs}px ${'Noto Sans SC'}, sans-serif`;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+    const chars = [...T.text];
+    const widths = chars.map((c) => ctx.measureText(c).width);
+    const total = widths.reduce((a, b) => a + b, 0);
+    // 砸下：2.1 → 1 回弹，随后轻微震屏
+    const slam = Math.min(1, k / 0.2);
+    const sc = 1 + 1.1 * Math.pow(1 - ease.out(slam), 2) - 0.06 * Math.sin(Math.min(1, k / 0.32) * Math.PI) * (slam >= 1 ? 1 : 0);
+    const shake = k < 0.35 ? (1 - k / 0.35) * 14 * U : 0;
+    const sx = Math.sin(k * 97) * shake * 0.5, sy = Math.cos(k * 83) * shake * 0.5;
+    ctx.translate(W / 2 + sx, H * (T.y ?? 0.47) + sy);
+    ctx.scale(sc * (1 + 0.15 * outK), sc * (1 + 0.15 * outK));
+    ctx.globalAlpha = Math.min(1, k / 0.08) * (1 - outK);
+    let x = -total / 2;
+    const st = T.strike;
+    const strikeK = st ? prog(lt, st.at, 0.22) : 0;
+    chars.forEach((c, i) => {
+      const isQ = i === chars.length - 1 && /[?？]/.test(c);
+      const hot = st && i >= st.from && i < st.to;
+      ctx.save();
+      if (isQ && strikeK > 0) {
+        // 问号弹碎：放大、旋转、淡出
+        const q = prog(lt, st.at + 0.12, 0.3);
+        ctx.translate(x + widths[i] / 2, 0); ctx.rotate(q * 0.6); ctx.scale(1 + q * 0.9, 1 + q * 0.9);
+        ctx.globalAlpha *= 1 - q; ctx.translate(-(x + widths[i] / 2), 0);
+      }
+      ctx.lineWidth = 16 * U; ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 24 * U;
+      ctx.strokeText(c, x, 0); ctx.shadowBlur = 0;
+      ctx.fillStyle = isQ ? '#d4ff3a' : hot ? (strikeK > 0 ? `rgba(244,247,245,${1 - 0.45 * strikeK})` : '#d4ff3a') : '#f4f7f5';
+      ctx.fillText(c, x, 0);
+      ctx.restore();
+      x += widths[i];
+    });
+    // 红线划掉关键词
+    if (st && strikeK > 0) {
+      const x0 = -total / 2 + widths.slice(0, st.from).reduce((a, b) => a + b, 0) - 8 * U;
+      const x1 = -total / 2 + widths.slice(0, st.to).reduce((a, b) => a + b, 0) + 8 * U;
+      ctx.strokeStyle = '#ff5247'; ctx.lineWidth = 14 * U; ctx.lineCap = 'round';
+      ctx.shadowColor = '#ff5247'; ctx.shadowBlur = 18 * U;
+      ctx.beginPath(); ctx.moveTo(x0, 6 * U); ctx.lineTo(x0 + (x1 - x0) * ease.out(strikeK), -4 * U); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawFreeze(seg, lt) {
     // 定格图来自 loader；尺寸为原片尺寸
     this.images[seg.image] = this.loader.get(seg.image);
@@ -138,6 +294,7 @@ export class EditBoard extends FootageBoard {
     this.cam.set = (H, w, v) => save(H, w, v, srcH);
     super.drawFreeze(seg, lt);
     this.cam.set = save;
+    this.drawTitle(seg, lt);
   }
 
   /** 轨迹：用本段跟踪数据的历史位置 */

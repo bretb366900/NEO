@@ -1,0 +1,11 @@
+{"look":[40,0],"ignore":[[0,0,1920,150]],"constraints":[
+ {"kind":"point","pitch":[36,-20.16],"img":[216,329]},
+ {"kind":"point","pitch":[36,20.16],"img":[1181,816]},
+ {"kind":"point","pitch":[52.5,-20.16],"img":[858,277]},
+ {"kind":"point","pitch":[47,-9.16],"img":[915,380]},
+ {"name":"box front","kind":"line_x","value":36,"guide":[[[230,337],[1170,808],40]]},
+ {"name":"box far","kind":"line_y","value":-20.16,"guide":[[[230,328],[850,278],24]]},
+ {"name":"box near","kind":"line_y","value":20.16,"guide":[[[1190,814],[1860,715],24]]},
+ {"name":"goal line","kind":"line_x","value":52.5,"axis":"y","guide":[[[660,187],[1910,625],40]]},
+ {"name":"six front","kind":"line_x","value":47,"guide":[[[925,384],[1395,569],20]]}
+]}

@@ -69,6 +69,10 @@ def make():
     # 测距：两声 tick
     d = 0.2; x = t(d); tk = np.sin(2 * np.pi * 2400 * x) * env(len(x), 0.0005, 0.015)
     S['tick'] = norm(np.r_[tk, np.zeros(int(SR * 0.06)), tk], 0.35)
+    # 打字声：清脆短促的机械键 click（一点高频噪声 + 短促低频敲击），每次略有变化
+    d = 0.06; x = t(d)
+    S['key'] = norm(hp(noise(d), 2500) * env(len(x), 0.0003, 0.006) * 0.8
+                    + np.sin(2 * np.pi * 420 * x) * env(len(x), 0.0005, 0.012) * 0.6, 0.5)
     return S
 
 def read_wav(fn):
