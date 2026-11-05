@@ -29,7 +29,48 @@ export class EditBoard extends FootageBoard {
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       }
     }
+    this.drawWipes(t);
     this.drawOpener(t);
+  }
+
+  /**
+   * 品牌转场：荧光绿斜切色块从左向右扫过画面，在完全盖住的一刻换镜头。
+   * 段落写 wipe: true（或 cutFlash: true）即在该段开头使用；wipeDur 为单侧时长（默认 0.2s）。
+   */
+  drawWipes(t) {
+    const S = this.fs.segments;
+    const { ctx, U } = this; const { width: W, height: H } = this.canvas;
+    for (let i = 1; i < S.length; i++) {
+      const sg = S[i];
+      if (!(sg.wipe || sg.cutFlash)) continue;
+      const d = sg.wipeDur ?? 0.2, B = sg.start;
+      if (t < B - d || t > B + d) continue;
+      const p = ease.inOut((t - (B - d)) / (2 * d));
+      const slant = H * 0.42, band = W + 2 * slant;
+      const cx = -band / 2 - slant + p * (W + band + 2 * slant);
+      const para = (x0, x1, color, alpha = 1) => {
+        ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x0 + slant, 0); ctx.lineTo(x1 + slant, 0); ctx.lineTo(x1 - slant, H); ctx.lineTo(x0 - slant, H);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      };
+      // 主色块 + 前沿深色细条 + 后沿白色细条
+      para(cx - band / 2, cx + band / 2, '#d4ff3a');
+      para(cx + band / 2, cx + band / 2 + 26 * U, '#0b0f10', 0.9);
+      para(cx - band / 2 - 18 * U, cx - band / 2, '#ffffff', 0.85);
+      // 色块上的品牌字（色块盖满时可见）
+      const cover = 1 - Math.abs(p - 0.5) * 2;
+      if (cover > 0.3) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (cover - 0.3) / 0.4);
+        ctx.fillStyle = '#0b0f10';
+        ctx.font = `900 ${150 * U}px 'Noto Sans SC', sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.translate(cx, H / 2); ctx.transform(1, 0, -0.32, 1, 0, 0);
+        ctx.fillText('NEO', 0, 0);
+        ctx.restore();
+      }
+    }
   }
 
   /**
@@ -138,7 +179,8 @@ export class EditBoard extends FootageBoard {
     const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
     for (const seg of this.fs.segments) {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
-      if (seg.cutFlash || seg.whipIn) add(seg.start, 'whoosh', 0.9);
+      if (seg.wipe || seg.cutFlash) add(seg.start - (seg.wipeDur ?? 0.2), 'whoosh', 1.0);
+      else if (seg.whipIn) add(seg.start, 'whoosh', 0.9);
       if (seg.whipOut) add(seg.end - seg.whipOut, 'whoosh', 0.9);
       if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
       if (seg.hold) { add(seg.start + seg.hold.at, 'freeze', 1.0); add(seg.start + seg.hold.at, 'boom', 0.8); }
@@ -229,7 +271,7 @@ export class EditBoard extends FootageBoard {
     const [dx, dy] = cam.toScreen(0, 0);
     // 转场：whipIn（从放大+变焦模糊拉回）/ whipOut（急推+变焦模糊），cutFlash 自动当作轻量 whipIn
     const W = this.canvas.width, Hc = this.canvas.height;
-    const wi = seg.whipIn ?? (seg.cutFlash ? 0.16 : 0), wo = seg.whipOut ?? 0;
+    const wi = seg.whipIn ?? 0, wo = seg.whipOut ?? 0;
     let z = 1, wb = 0;
     if (wi && lt < wi) { const p = 1 - ease.out(lt / wi); z = 1 + 0.28 * p; wb = p; }
     if (wo && lt > seg.dur - wo) { const p = ease.inOut((lt - (seg.dur - wo)) / wo); z = 1 + 0.38 * p * p; wb = Math.max(wb, p); }
