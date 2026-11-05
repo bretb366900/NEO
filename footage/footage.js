@@ -5,12 +5,12 @@
  */
 import { Board, THEME, ease } from '../src/engine.js';
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const lerp = (a, b, t) => a + (b - a) * t;
-const prog = (t, at = 0, dur = 0.6) => clamp01((t - at) / dur);
+export const clamp01 = (v) => Math.max(0, Math.min(1, v));
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const prog = (t, at = 0, dur = 0.6) => clamp01((t - at) / dur);
 
 /** 关键帧插值：[[t, ...values]] */
-function frames(fr, t) {
+export function frames(fr, t) {
   if (t <= fr[0][0]) return fr[0].slice(1);
   for (let i = 0; i < fr.length - 1; i++) {
     const a = fr[i], b = fr[i + 1];
@@ -23,14 +23,15 @@ function frames(fr, t) {
 }
 
 /** 摄像机：球场(米) →(H)→ 原图像素 →(视图推拉)→ 画布像素 */
-class FootageCam {
+export class FootageCam {
   constructor(w, h) { this.w = w; this.h = h; }
-  set(H, imgW, view) {
+  set(H, imgW, view, imgH) {
     this.H = H; this.imgW = imgW;
+    imgH = imgH ?? (imgW * this.h) / this.w;
     this.z = Math.max(1, view[2]);
-    this.s = (this.w / imgW) * this.z;
+    // 铺满画布（cover）：16:9 素材裁成 4:3 时按高度铺满
+    this.s = Math.max(this.w / imgW, this.h / imgH) * this.z;
     // 视图不能推出原图边界（否则露黑边）
-    const imgH = (imgW * this.h) / this.w;
     const hw = this.w / 2 / this.s, hh = this.h / 2 / this.s;
     this.cx = Math.min(imgW - hw, Math.max(hw, view[0]));
     this.cy = Math.min(imgH - hh, Math.max(hh, view[1]));
@@ -324,7 +325,21 @@ export class FootageBoard extends Board {
   /** 胶囊标签（沿用引擎样式），字号放大到 30；支持屏幕坐标（画面外提示用） */
   draw_label(it, p) {
     const size = it.size ?? 30;
-    if (!it.screen) return super.draw_label({ ...it, size }, p);
+    if (!it.screen) {
+      // 防止标签出画：估算胶囊宽度，必要时把 dx 往回收
+      const w0 = this.resolve(it.anchor);
+      if (w0) {
+        const { ctx, U } = this;
+        const [ax] = this.cam.project(w0[0], w0[1]);
+        ctx.font = `700 ${size * U}px ${THEME.font}`;
+        const half = (ctx.measureText(it.text.replace(' · ', '  ·  ')).width + size * U * 1.5) / 2;
+        const W = this.canvas.width, m = 24 * U;
+        let x = ax + (it.dx ?? 0) * U;
+        x = Math.max(m + half, Math.min(W - m - half, x));
+        return super.draw_label({ ...it, size, dx: (x - ax) / U }, p);
+      }
+      return super.draw_label({ ...it, size }, p);
+    }
     const save = this.cam;
     const [x, y] = it.screen;
     const { ctx, U } = this;
@@ -392,8 +407,8 @@ export class FootageBoard extends Board {
     const { ctx, U } = this;
     const { width: W } = this.canvas;
     const g = ctx.createLinearGradient(0, 0, 0, 150 * U);
-    g.addColorStop(0, 'rgba(6,9,10,0.96)');
-    g.addColorStop(0.68, 'rgba(6,9,10,0.9)');
+    g.addColorStop(0, 'rgba(6,9,10,0.99)');
+    g.addColorStop(0.72, 'rgba(6,9,10,0.97)');
     g.addColorStop(1, 'rgba(6,9,10,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, 150 * U);

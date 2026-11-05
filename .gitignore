@@ -10,3 +10,10 @@ footage/*.png
 neo-freeze-demo.mp4
 footage/assets/slow/
 __pycache__/
+projects/*/frames/
+projects/*/slow*/
+projects/*/*.mp4
+projects/*/*.wav
+projects/*/*.m4a
+projects/*/*.png
+bayern-breakdown.mp4

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bayern Breakdown</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; background: #07090a; }
+    canvas { display: block; width: 100%; max-width: 960px; height: auto; margin: 0 auto; }
+    body.capture canvas { max-width: none; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="1440" height="1080"></canvas>
+  <script type="module">
+    import { EditBoard } from '../../footage/edit.js';
+    import { buildScript } from './edit-script.js';
+    const params = new URLSearchParams(location.search);
+    if (params.has('capture')) document.body.classList.add('capture');
+    const D = await fetch('data.json').then((r) => r.json());
+    const script = buildScript(D);
+    // 按需加载帧：保留最近用过的少量图片
+    const cache = new Map();
+    const loader = {
+      get: (k) => cache.get(k) || null,
+      async load(k) {
+        if (cache.has(k)) return;
+        const img = new Image(); img.src = k; await img.decode();
+        cache.set(k, img);
+        if (cache.size > 40) cache.delete(cache.keys().next().value);
+      },
+    };
+    const text = script.segments.flatMap((s) => (s.items || []).filter((i) => i.text).map((i) => i.text)).join('') + '定格比赛原片慢放NEO定格推演';
+    await Promise.all(['700', '800', '900'].map((w) => document.fonts.load(`${w} 40px "Noto Sans SC"`, text).catch(() => {})));
+    await document.fonts.ready;
+    const board = new EditBoard(document.getElementById('c'), script, loader);
+    board.script.brand = script.brand;
+    window.neo = {
+      duration: board.duration,
+      async renderAt(t) { await Promise.all(board.needs(t).map((k) => loader.load(k))); board.render(t); },
+      ready: true,
+    };
+    if (!params.has('capture')) {
+      let t = 0; const loop = async () => { await window.neo.renderAt(t); t = (t + 1 / 30) % board.duration; requestAnimationFrame(loop); }; loop();
+    }
+  </script>
+</body>
+</html>
