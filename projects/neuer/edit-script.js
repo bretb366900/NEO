@@ -16,21 +16,28 @@ export function buildScript(D) {
 
   // 慢放段球员关键帧：[原视频秒, 画面像素 x, y]（脚下），渲染时经画面跟踪贴住镜头
   const K = (...k) => ({ keys: k });
-  const GERV_A = K([15.2, 826, 634], [15.45, 826, 600], [15.7, 740, 700], [16.0, 560, 690]);
-  const GERV_B = K([23.6, 806, 826], [24.2, 730, 826], [24.5, 691, 826], [24.8, 691, 841], [25.1, 730, 726]);
+  const F = D.feet || {};
+  const GERV_A0 = K([15.2, 826, 634], [15.45, 826, 600], [15.7, 740, 700], [16.0, 560, 690]);
+  const GERV_B0 = K([23.6, 806, 826], [24.2, 730, 826], [24.5, 691, 826], [24.8, 691, 841], [25.1, 730, 726]);
   const NEUER_B = K([24.9, 1690, 740], [25.1, 1670, 726], [25.3, 1728, 764]);
-  const GERV_C = K([16.45, 576, 668], [16.7, 691, 649], [16.95, 787, 611], [17.2, 998, 457]);
-  const NEUER_C = K([16.45, 1210, 1014], [16.7, 1037, 899], [16.95, 864, 726], [17.2, 691, 611], [17.45, 922, 511]);
-  const NAIN = K([29.6, 1478, 902], [30.2, 1114, 899], [30.8, 1114, 918], [31.4, 806, 899], [31.95, 1056, 879]);
-  const NAIN_W = K([7.4, 1874, 806], [7.7, 1670, 864], [8.0, 1478, 787], [8.25, 1385, 770]);
-  const NEUER_W = K([7.4, 672, 653], [8.25, 470, 565], [8.7, 600, 540], [8.86, 650, 555]);
+  const GERV_C0 = K([16.45, 576, 668], [16.7, 691, 649], [16.95, 787, 611], [17.2, 998, 457]);
+  const NEUER_C0 = K([16.45, 1210, 1014], [16.7, 1037, 899], [16.95, 864, 726], [17.2, 691, 611], [17.45, 922, 511]);
+  const NAIN0 = K([29.6, 1478, 902], [30.2, 1114, 899], [30.8, 1114, 918], [31.4, 806, 899], [31.95, 1056, 879]);
+  const NAIN_W0 = K([7.4, 1874, 806], [7.7, 1670, 864], [8.0, 1478, 787], [8.25, 1385, 770]);
+  const NEUER_W0 = K([7.4, 672, 653], [8.25, 470, 565], [8.7, 600, 540], [8.86, 650, 555]);
   const NEUER_S = K([32.6, 500, 640], [33.0, 538, 607], [33.4, 730, 837], [33.8, 730, 876]);
+
+  // 逐帧跟踪的脚下位置（track_feet.py），没有就用手动关键帧
+  const GERV_A = F.gA ? K(...F.gA) : GERV_A0, GERV_B = F.gB ? K(...F.gB) : GERV_B0;
+  const GERV_C = F.gC ? K(...F.gC.filter((k) => k[0] <= 16.9)) : GERV_C0, NEUER_C = F.nC ? K(...F.nC) : NEUER_C0;
+  const NAIN = F.nain ? K(...F.nain) : NAIN0, NAIN_W = F.nainW ? K(...F.nainW) : NAIN_W0, NEUER_W = F.neuW ? K(...F.neuW) : NEUER_W0;
+  const at = (k, t) => { const a = k.keys; let b = a[0]; for (const x of a) if (x[0] <= t) b = x; return { keys: [[b[0], b[1], b[2]]] }; };
 
   return {
     brand: { name: 'NEO', tag: '定格推演' },
     fps: 30, frameCount: 1526, srcW: 1920, srcH: 1080,
     fadeOut: 0.35, showSubtitles: false,
-    ringFlat: 0.3,   // 像素坐标镜头：光圈压扁成贴地椭圆（参考视频样式）
+    ringFlat: 0.22,   // 像素坐标镜头：光圈压扁成贴地椭圆（参考视频样式）
     opener: {
       tag: '1分钟战术拆解 # TACTICAL BREAKDOWN',
       line1: '为什么说诺伊尔不是门将', line2: '只能算后防线上的“清道夫”？',
@@ -58,6 +65,7 @@ export function buildScript(D) {
         items: [
           { type: 'footring', center: GERV_A, r: 90, color: 'red', at: 0.05, dur: 0.3 },
           { type: 'trail', thin: true, keys: GERV_A.keys, color: 'red', at: 0.1, dur: 0.3, width: 4 },
+          { type: 'pass', thin: true, points: [GERV_A, { keys: [[15.8, 1920, 560]] }], color: 'red', arrow: false, at: 0.4, dur: 0.6 },
           { type: 'label', anchor: GERV_A, text: '热尔维尼奥 · 突入禁区', color: 'red', at: 0.25, dy: -170, dx: 60 },
         ],
       },
@@ -65,8 +73,9 @@ export function buildScript(D) {
       {
         type: 'play', dur: 3.17, from: 23.6, to: 25.3, track: 'bg', view: [[0, 1100, 540, 1.0], [3.17, 1200, 540, 1.08]],
         items: [
-          { type: 'footring', center: GERV_B, r: 100, color: 'red', at: 0.05, dur: 0.3, until: 1.7 },
-          { type: 'trail', thin: true, keys: GERV_B.keys, color: 'red', at: 0.1, dur: 0.3, width: 4, until: 1.7 },
+          { type: 'footring', center: GERV_B, r: 100, color: 'red', at: 0.05, dur: 0.3, until: 2.55 },
+          { type: 'trail', thin: true, keys: GERV_B.keys, color: 'red', at: 0.1, dur: 0.3, width: 4, until: 2.55 },
+          { type: 'pass', thin: true, points: [GERV_B, { keys: [[24.4, 1760, 760]] }], color: 'red', arrow: false, at: 0.4, dur: 0.6, until: 2.55 },
           { type: 'footring', center: NEUER_B, r: 100, at: 2.3, dur: 0.4 },
           { type: 'label', anchor: NEUER_B, text: '诺伊尔 · 没有弃门出击', at: 2.4, dy: -260, dx: -240 },
         ],
@@ -89,7 +98,7 @@ export function buildScript(D) {
         shots: [{ kick: 16.95, block: 17.25 }],
         view: [[0, 1000, 640, 1.08], [4.62, 900, 520, 1.04]],
         items: [
-          { type: 'footring', center: GERV_C, r: 90, color: 'red', at: 0.05, dur: 0.3, until: 2.2 },
+          { type: 'footring', center: GERV_C, r: 90, color: 'red', at: 0.05, dur: 0.3, until: 1.15 },
           { type: 'footring', center: NEUER_C, r: 90, at: 0.1, dur: 0.3 },
           { type: 'trail', thin: true, keys: NEUER_C.keys, at: 0.3, dur: 0.3, width: 4 },
           { type: 'label', anchor: GERV_C, text: '热尔维尼奥 · 起脚推射', color: 'red', at: 0.2, until: 1.6, dy: -190, dx: 40 },
@@ -106,7 +115,7 @@ export function buildScript(D) {
           { type: 'footring', center: NAIN, r: 100, color: 'red', at: 2.4, dur: 0.3 },
           { type: 'trail', thin: true, keys: NAIN.keys, color: 'red', at: 2.5, dur: 0.3, width: 4 },
           { type: 'label', anchor: NAIN, text: '纳因戈兰 · 高速跟进', color: 'red', at: 2.6, until: 4.2, dy: -320, dx: -120 },
-          { type: 'pass', thin: true, points: [[1056, 879], [150, 560]], color: 'red', at: 4.85, dur: 0.5 },
+          { type: 'pass', thin: true, points: [at(NAIN, 31.95), [150, 560]], color: 'red', at: 4.85, dur: 0.5 },
           { type: 'label', anchor: [700, 700], text: '大半空门 · 迎球怒射', color: 'red', at: 4.6, dy: -320, dx: 60 },
         ],
       },
@@ -132,7 +141,7 @@ export function buildScript(D) {
           { type: 'label', anchor: NEUER_W, text: '倒地后 · 没有多余动作', at: 0.3, until: 2.4, dy: -170, dx: 40 },
           { type: 'footring', center: NAIN_W, r: 34, color: 'red', at: 0.1, dur: 0.3 },
           { type: 'trail', thin: true, keys: NAIN_W.keys, color: 'red', at: 0.2, dur: 0.3, width: 4 },
-          { type: 'pass', thin: true, points: [{ keys: [[8.25, 1385, 770]] }, { keys: [[8.25, 520, 560]] }], color: 'red', at: 2.4, dur: 1.5 },
+          { type: 'pass', thin: true, points: [at(NAIN_W, 8.25), at(NEUER_W, 8.85)], color: 'red', at: 2.4, dur: 1.5 },
           { type: 'trail', thin: true, keys: NEUER_W.keys, at: 2.6, dur: 0.3, width: 4 },
           { type: 'label', anchor: NEUER_W, text: '像弹簧 · 二次起跳', at: 3.0, dy: -190, dx: 60 },
         ],

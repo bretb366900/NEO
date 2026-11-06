@@ -451,29 +451,44 @@ export class EditBoard extends FootageBoard {
     const flat = this.fs.ringFlat;
     const k = ease.out(Math.min(1, p * 1.4));
     const R = (it.r ?? 1.2) * (0.5 + 0.5 * k);
+    // 像素坐标镜头：在屏幕上画水平的扁椭圆（不跟着画面单应变形，和参考视频一致）
+    const sc = flat ? this.cam.project(c[0], c[1]) : null;
+    const zs = flat ? (this.cam.s || 1) * (this.cam.z ? 1 : 1) : 1;
     const ell = (r, a0 = 0, a1 = Math.PI * 2, n = 72) => {
       const pts = [];
-      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r * (flat || 1)]); }
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
       return pts;
     };
+    const savePath = this.path.bind(this);
+    if (flat) {
+      this.path = (pts, close) => {
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => { const X = sc[0] + x * zs, Y = sc[1] + y * zs * flat; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+        if (close) ctx.closePath();
+      };
+    } else {
+      this.path = (pts, close) => savePath(pts.map(([x, y]) => [c[0] + x, c[1] + y]), close);
+    }
     ctx.save();
     ctx.globalAlpha *= Math.min(1, p * 2.5);
-    ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 8 * U; ctx.lineCap = 'round';
+    ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 14 * U; ctx.lineCap = 'round';
     // 极淡填充
-    ctx.save(); ctx.globalAlpha *= 0.1; ctx.fillStyle = color; this.path(ell(R), true); ctx.fill(); ctx.restore();
-    ctx.lineWidth = 2.4 * U; this.path(ell(R), true); ctx.stroke();
-    ctx.lineWidth = 1.4 * U; ctx.globalAlpha *= 0.85; this.path(ell(R * 0.5), true); ctx.stroke();
-    // 外圈：4 段断开的弧，缓慢旋转
-    ctx.lineWidth = 1.8 * U;
-    const rot = et * 0.9, seg = Math.PI / 3;
-    for (let i = 0; i < 4; i++) { const a0 = rot + i * Math.PI / 2; this.path(ell(R * 1.55, a0, a0 + seg, 24)); ctx.stroke(); }
+    ctx.save(); ctx.globalAlpha *= 0.12; ctx.fillStyle = color; this.path(ell(R), true); ctx.fill(); ctx.restore();
+    // 脚下紧凑双圈（粗、亮）
+    ctx.lineWidth = 3.4 * U; this.path(ell(R), true); ctx.stroke();
+    ctx.lineWidth = 2.2 * U; this.path(ell(R * 0.55), true); ctx.stroke();
+    // 外圈：4 段断开的弧，贴近内圈，缓慢旋转
+    ctx.lineWidth = 2.6 * U;
+    const rot = et * 0.9, seg = Math.PI / 3.2;
+    for (let i = 0; i < 4; i++) { const a0 = rot + i * Math.PI / 2; this.path(ell(R * 1.35, a0, a0 + seg, 24)); ctx.stroke(); }
+    // 外面的大椭圆（控制范围），参考视频样式
+    if (it.halo !== false) {
+      const hk = ease.out(Math.min(1, Math.max(0, (p - 0.15) * 1.6)));
+      ctx.lineWidth = 2.2 * U; ctx.globalAlpha *= 0.9;
+      this.path(ell(R * (2.2 + 1.0 * hk)), true); ctx.stroke();
+    }
     ctx.restore();
-  }
-
-  draw_run(it, p, et) {
-    if (!it.thin) return super.draw_run(it, p, et);
-    const u = this.U; this.U = u * 0.6;
-    try { super.draw_run(it, p, et); } finally { this.U = u; }
+    this.path = savePath;
   }
 
   /** 细线版传球 / 路线（参考视频那种细长发光线）：thin: true */
