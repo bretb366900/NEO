@@ -64,8 +64,8 @@ opener: {
 
 | type | 关键字段 | 用途 |
 | --- | --- | --- |
-| `footring` | `center`, `r`(≈1.0–1.3), `color` | 脚下光圈 |
-| `pass` | `points`, `curve`/`bend`, `arrow`, `nodes` | 发光实线传球 |
+| `footring` | `center`, `r`(米≈1.0–1.3 / 像素≈30–100), `color` | 贴地细线光圈（参考样式）；脚本级 `ringFlat` 控制像素镜头的压扁比例 |
+| `pass` | `points`, `curve`/`bend`, `arrow`, `nodes`, `thin` | 发光实线传球 |
 | `run` | `points`, `color`, `width` | 流动虚线跑位 / 防守移动（红） |
 | `trail` | `id`, `fromSrc` | 慢放中球员走过的轨迹 |
 | `ballpass` | `from` | 跟着足球生长的传球线（需跟踪足球） |

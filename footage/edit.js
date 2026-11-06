@@ -440,6 +440,49 @@ export class EditBoard extends FootageBoard {
     this.draw_run({ ...it, points: pts, arrow: it.arrow ?? true }, 1, et);
   }
 
+  /**
+   * 脚下光圈（参考视频样式）：贴地的细线同心椭圆 —— 实线内圈 + 小内环 + 断开旋转的外圈弧线。
+   * 已标定镜头按球场透视画；像素坐标镜头（无标定）按 script.ringFlat 压扁成贴地椭圆。
+   */
+  draw_footring(it, p, et) {
+    const { ctx, U } = this;
+    const c = this.resolve(it.center); if (!c) return;
+    const color = it.color === 'red' ? '#ff5247' : '#d4ff3a';
+    const flat = this.fs.ringFlat;
+    const k = ease.out(Math.min(1, p * 1.4));
+    const R = (it.r ?? 1.2) * (0.5 + 0.5 * k);
+    const ell = (r, a0 = 0, a1 = Math.PI * 2, n = 72) => {
+      const pts = [];
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r * (flat || 1)]); }
+      return pts;
+    };
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, p * 2.5);
+    ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 8 * U; ctx.lineCap = 'round';
+    // 极淡填充
+    ctx.save(); ctx.globalAlpha *= 0.1; ctx.fillStyle = color; this.path(ell(R), true); ctx.fill(); ctx.restore();
+    ctx.lineWidth = 2.4 * U; this.path(ell(R), true); ctx.stroke();
+    ctx.lineWidth = 1.4 * U; ctx.globalAlpha *= 0.85; this.path(ell(R * 0.5), true); ctx.stroke();
+    // 外圈：4 段断开的弧，缓慢旋转
+    ctx.lineWidth = 1.8 * U;
+    const rot = et * 0.9, seg = Math.PI / 3;
+    for (let i = 0; i < 4; i++) { const a0 = rot + i * Math.PI / 2; this.path(ell(R * 1.55, a0, a0 + seg, 24)); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  draw_run(it, p, et) {
+    if (!it.thin) return super.draw_run(it, p, et);
+    const u = this.U; this.U = u * 0.6;
+    try { super.draw_run(it, p, et); } finally { this.U = u; }
+  }
+
+  /** 细线版传球 / 路线（参考视频那种细长发光线）：thin: true */
+  draw_pass(it, p, et) {
+    if (!it.thin) return super.draw_pass(it, p, et);
+    const u = this.U; this.U = u * 0.5;
+    try { super.draw_pass(it, p, et); } finally { this.U = u; }
+  }
+
   /** 距离标尺：两点之间的双向箭头 + 数字 */
   draw_measure(it, p) {
     const { ctx, U } = this;
