@@ -221,6 +221,37 @@ export class EditBoard extends FootageBoard {
     return super.speedAt(seg, lt);
   }
 
+  /**
+   * 地面图元（光圈、路线、传球线）画在草地上、被球员挡住（参考视频效果）：
+   * 先画到离屏图层，再按当前画面把“非草地”像素（球员、球、门柱）从图层挖掉，最后叠回画面。
+   * script.occlude = false 可关闭。
+   */
+  drawItems(seg, lt, layer) {
+    if (layer !== 'under' || this.fs.occlude === false || this._inOcclude) return super.drawItems(seg, lt, layer);
+    const W = this.canvas.width, H = this.canvas.height;
+    if (!this._occ) { this._occ = document.createElement('canvas'); this._occM = document.createElement('canvas'); }
+    const L = this._occ, M = this._occM; L.width = W; L.height = H; M.width = W; M.height = H;
+    const lctx = L.getContext('2d'), mctx = M.getContext('2d');
+    // 1) 画面像素 → 球员遮罩（非绿色即遮挡物）
+    const src = this.ctx.getImageData(0, 0, W, H), d = src.data;
+    const mask = mctx.createImageData(W, H), md = mask.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const grass = g > r + 8 && g > b + 4;
+      md[i + 3] = grass ? 0 : 255;
+    }
+    mctx.putImageData(mask, 0, 0);
+    // 遮罩稍微膨胀一点，边缘更干净
+    mctx.globalCompositeOperation = 'source-over'; mctx.filter = 'blur(1.5px)'; mctx.drawImage(M, 0, 0); mctx.filter = 'none';
+    // 2) 在离屏图层画地面图元
+    const saveCtx = this.ctx; this.ctx = lctx; this._inOcclude = true;
+    lctx.globalAlpha = saveCtx.globalAlpha;
+    try { super.drawItems(seg, lt, layer); } finally { this.ctx = saveCtx; this._inOcclude = false; }
+    // 3) 挖掉球员 → 叠回
+    lctx.globalCompositeOperation = 'destination-out'; lctx.drawImage(M, 0, 0); lctx.globalCompositeOperation = 'source-over';
+    saveCtx.save(); saveCtx.globalAlpha = 1; saveCtx.drawImage(L, 0, 0); saveCtx.restore();
+  }
+
   /** 某个时刻需要的图片 key（渲染前先加载） */
   needs(t) {
     const si = this.segAt(t), seg = this.fs.segments[si];
