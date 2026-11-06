@@ -128,7 +128,7 @@ export class FootageBoard extends Board {
 
     this.drawChrome(seg, lt);
     // 口播字幕：默认不做（showSubtitles: true 时才渲染）
-    if (this.fs.showSubtitles) this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
+    if (this.fs.showSubtitles && !(this.fs.opener && t < (this.fs.opener.out ?? 0) + 0.3)) this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
     // 结尾淡出
     const fo = this.fs.fadeOut;
     if (fo && t > this.duration - fo) {
@@ -359,23 +359,24 @@ export class FootageBoard extends Board {
     let cur = null;
     for (const l of sc.subtitle) if (lt >= l.at) cur = l;
     if (!cur) return;
-    const p = prog(lt, cur.at, 0.18);
-    const fs = 64 * U;
+    if (cur.end != null && lt > cur.end + 0.25) return;
+    const p = prog(lt, cur.at, 0.12);
+    const fs = (this.fs.subSize ?? 44) * U;   // 口播字幕：比胶囊标签（38）略大
     ctx.save();
-    ctx.font = `900 ${fs}px ${THEME.font}`;
+    ctx.font = `800 ${fs}px ${THEME.font}`;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    const segs = cur.text.split(/(\[\[.*?\]\])/).filter(Boolean).map((t) =>
+    const segs = cur.text.replace(/[，。；：、！？,.;:!?]+$/, '').split(/(\[\[.*?\]\])/).filter(Boolean).map((t) =>
       t.startsWith('[[') ? { t: t.slice(2, -2), hi: true } : { t, hi: false });
     let total = segs.reduce((a, g) => a + ctx.measureText(g.t).width, 0);
     const maxW = W - 80 * U;
     const sc_ = total > maxW ? maxW / total : 1;
-    ctx.translate(W / 2, H - 92 * U + (1 - ease.out(p)) * 10 * U);
+    ctx.translate(W / 2, H - 70 * U + (1 - ease.out(p)) * 8 * U);
     ctx.scale(sc_, sc_);
     ctx.globalAlpha *= p;
     let x = -total / 2;
     for (const g of segs) {
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16 * U; ctx.shadowOffsetY = 4 * U;
-      ctx.lineWidth = 12 * U; ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+      ctx.lineWidth = 8 * U; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
       ctx.strokeText(g.t, x, 0);
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       ctx.fillStyle = g.hi ? THEME.lime : THEME.white;
