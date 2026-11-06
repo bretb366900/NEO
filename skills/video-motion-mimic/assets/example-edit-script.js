@@ -14,6 +14,18 @@ export function buildScript(D) {
     nain: [1890, 832], neuer2a: [819, 591], neuer2b: [984, 588],
   };
 
+  // 慢放段球员关键帧：[原视频秒, 画面像素 x, y]（脚下），渲染时经画面跟踪贴住镜头
+  const K = (...k) => ({ keys: k });
+  const GERV_A = K([15.2, 826, 634], [15.45, 826, 600], [15.7, 740, 700], [16.0, 560, 690]);
+  const GERV_B = K([23.6, 806, 826], [24.2, 730, 826], [24.5, 691, 826], [24.8, 691, 841], [25.1, 730, 726]);
+  const NEUER_B = K([24.9, 1690, 740], [25.1, 1670, 726], [25.3, 1728, 764]);
+  const GERV_C = K([16.45, 576, 668], [16.7, 691, 649], [16.95, 787, 611], [17.2, 998, 457]);
+  const NEUER_C = K([16.45, 1210, 1014], [16.7, 1037, 899], [16.95, 864, 726], [17.2, 691, 611], [17.45, 922, 511]);
+  const NAIN = K([29.6, 1478, 902], [30.2, 1114, 899], [30.8, 1114, 918], [31.4, 806, 899], [31.95, 1056, 879]);
+  const NAIN_W = K([7.4, 1874, 806], [7.7, 1670, 864], [8.0, 1478, 787], [8.25, 1385, 770]);
+  const NEUER_W = K([7.4, 672, 653], [8.25, 470, 565], [8.7, 600, 540], [8.86, 650, 555]);
+  const NEUER_S = K([32.6, 500, 640], [33.0, 538, 607], [33.4, 730, 837], [33.8, 730, 876]);
+
   return {
     brand: { name: 'NEO', tag: '定格推演' },
     fps: 30, frameCount: 1526, srcW: 1920, srcH: 1080,
@@ -41,19 +53,21 @@ export function buildScript(D) {
       { type: 'play', dur: 3.56, from: 3.85, to: 6.3, wipe: true, view: [[0, 1000, 540, 1.0], [3.56, 900, 540, 1.04]] },
       // 7.47–9.19 慢放：突入禁区
       {
-        type: 'play', dur: 1.72, from: 15.2, to: 16.0, view: [[0, 900, 540, 1.0], [1.72, 820, 560, 1.06]],
+        type: 'play', dur: 1.72, from: 15.2, to: 16.0, track: 'sb', view: [[0, 900, 540, 1.0], [1.72, 820, 560, 1.06]],
         items: [
-          { type: 'footring', center: [744, 700], r: 70, color: 'red', at: 0.1, dur: 0.4 },
-          { type: 'label', anchor: [744, 456], text: '热尔维尼奥 · 突入禁区', color: 'red', at: 0.25, dy: -100, dx: 60 },
+          { type: 'footring', center: GERV_A, r: 70, color: 'red', at: 0.05, dur: 0.3 },
+          { type: 'trail', keys: GERV_A.keys, color: 'red', at: 0.1, dur: 0.3, width: 4 },
+          { type: 'label', anchor: GERV_A, text: '热尔维尼奥 · 突入禁区', color: 'red', at: 0.25, dy: -170, dx: 60 },
         ],
       },
       // 9.19–12.36 慢放（球门后）：诺伊尔没有弃门出击
       {
-        type: 'play', dur: 3.17, from: 23.6, to: 25.3, view: [[0, 1100, 540, 1.0], [3.17, 1200, 540, 1.08]],
+        type: 'play', dur: 3.17, from: 23.6, to: 25.3, track: 'bg', view: [[0, 1100, 540, 1.0], [3.17, 1200, 540, 1.08]],
         items: [
-          { type: 'footring', center: [1650, 700], r: 80, at: 0.4, dur: 0.5 },
-          { type: 'ripple', center: [1650, 700], r: 90, at: 0.6 },
-          { type: 'label', anchor: [1650, 520], text: '诺伊尔 · 没有弃门出击', at: 0.8, dy: -60, dx: -220 },
+          { type: 'footring', center: GERV_B, r: 80, color: 'red', at: 0.05, dur: 0.3, until: 1.7 },
+          { type: 'trail', keys: GERV_B.keys, color: 'red', at: 0.1, dur: 0.3, width: 4, until: 1.7 },
+          { type: 'footring', center: NEUER_B, r: 85, at: 2.3, dur: 0.4 },
+          { type: 'label', anchor: NEUER_B, text: '诺伊尔 · 没有弃门出击', at: 2.4, dy: -260, dx: -240 },
         ],
       },
       // 12.36–15.49 定格：守在小禁区线上，最佳封堵角度
@@ -65,31 +79,34 @@ export function buildScript(D) {
           { type: 'pass', points: [[504, 751], [1690, 1010]], arrow: false, at: 0.3, dur: 0.5 },
           { type: 'pass', points: [[504, 751], [1690, 560]], arrow: false, at: 0.4, dur: 0.5 },
           { type: 'footring', center: [1200, 1035], r: 75, at: 0.8, dur: 0.4 },
-          { type: 'ripple', center: [1200, 1035], r: 90, at: 1.0 },
           { type: 'label', anchor: [1176, 760], text: '守在小禁区线 · 封堵角度', at: 1.2, dy: -150, dx: -150 },
         ],
       },
       // 15.49–20.11 慢放：推射 → 倒地用腿挡出
       {
-        type: 'play', dur: 4.62, from: 16.45, to: 18.2, warm: true,
+        type: 'play', dur: 4.62, from: 16.45, to: 18.2, warm: true, track: 'sa',
         shots: [{ kick: 16.95, block: 17.25 }],
         view: [[0, 1000, 640, 1.08], [4.62, 900, 520, 1.04]],
         items: [
-          { type: 'label', anchor: [612, 600], text: '热尔维尼奥 · 起脚推射', color: 'red', at: 0.2, until: 1.6, dy: -170, dx: 40 },
-          { type: 'ripple', center: [744, 520], r: 110, at: 2.2 },
-          { type: 'footring', center: [744, 560], r: 90, at: 2.2, dur: 0.4 },
-          { type: 'label', anchor: [744, 480], text: '迅速倒地 · 用腿挡出', at: 2.4, dy: -170, dx: 80 },
+          { type: 'footring', center: GERV_C, r: 75, color: 'red', at: 0.05, dur: 0.3, until: 2.2 },
+          { type: 'footring', center: NEUER_C, r: 85, at: 0.1, dur: 0.3 },
+          { type: 'trail', keys: NEUER_C.keys, at: 0.3, dur: 0.3, width: 4 },
+          { type: 'label', anchor: GERV_C, text: '热尔维尼奥 · 起脚推射', color: 'red', at: 0.2, until: 1.6, dy: -190, dx: 40 },
+          { type: 'pass', points: [[491, 756], [700, 800]], color: 'red', at: 1.35, dur: 0.5 },
+          { type: 'label', anchor: NEUER_C, text: '迅速倒地 · 用腿挡出', at: 2.4, dy: -200, dx: 80 },
         ],
       },
       // 20.11–25.57 球门后回放：纳因戈兰高速跟进、怒射
       {
-        type: 'play', dur: 5.46, from: 27.2, to: 32.4,
+        type: 'play', dur: 5.46, from: 27.2, to: 32.4, track: 'nn',
         shots: [{ kick: 31.95 }],
         view: [[0, 1200, 540, 1.0], [5.46, 900, 540, 1.06]],
         items: [
-          { type: 'footring', center: [1632, 1040], r: 90, color: 'red', at: 2.0, dur: 0.4, until: 3.6 },
-          { type: 'label', anchor: [1632, 480], text: '纳因戈兰 · 高速跟进', color: 'red', at: 2.2, until: 3.6, dy: -80, dx: -200 },
-          { type: 'label', anchor: [792, 480], text: '大半空门 · 迎球怒射', color: 'red', at: 4.3, dy: -80, dx: 100 },
+          { type: 'footring', center: NAIN, r: 90, color: 'red', at: 2.4, dur: 0.3 },
+          { type: 'trail', keys: NAIN.keys, color: 'red', at: 2.5, dur: 0.3, width: 4 },
+          { type: 'label', anchor: NAIN, text: '纳因戈兰 · 高速跟进', color: 'red', at: 2.6, until: 4.2, dy: -320, dx: -120 },
+          { type: 'pass', points: [[1056, 879], [150, 560]], color: 'red', at: 4.85, dur: 0.5 },
+          { type: 'label', anchor: [700, 700], text: '大半空门 · 迎球怒射', color: 'red', at: 4.6, dy: -320, dx: 60 },
         ],
       },
       // 25.57–29.31 定格（远景）：第一次扑救后，球被挡向纳因戈兰
@@ -110,22 +127,24 @@ export function buildScript(D) {
         shots: [{ kick: 8.25, block: 8.85 }],
         view: [[0, 1050, 660, 1.12], [4.64, 1000, 620, 1.12]],
         items: [
-          { type: 'footring', center: W.neuer2a, r: 55, at: 0.1, dur: 0.4, until: 2.5 },
-          { type: 'label', anchor: W.neuer2a, text: '倒地后 · 没有多余动作', at: 0.3, until: 2.4, dy: -170, dx: 40 },
-          { type: 'pass', points: [W.nain, [W.neuer2b[0] + 40, W.neuer2b[1] - 20]], color: 'red', at: 2.3, dur: 1.5 },
-          { type: 'run', points: [W.neuer2a, W.neuer2b], bend: 0.25, at: 2.8, dur: 1.0, width: 4 },
-          { type: 'ripple', center: W.neuer2b, r: 70, at: 3.9 },
-          { type: 'label', anchor: W.neuer2b, text: '像弹簧 · 二次起跳', at: 3.0, dy: -190, dx: 60 },
+          { type: 'footring', center: NEUER_W, r: 55, at: 0.05, dur: 0.3 },
+          { type: 'label', anchor: NEUER_W, text: '倒地后 · 没有多余动作', at: 0.3, until: 2.4, dy: -170, dx: 40 },
+          { type: 'footring', center: NAIN_W, r: 55, color: 'red', at: 0.1, dur: 0.3 },
+          { type: 'trail', keys: NAIN_W.keys, color: 'red', at: 0.2, dur: 0.3, width: 4 },
+          { type: 'pass', points: [{ keys: [[8.25, 1385, 770]] }, { keys: [[8.25, 520, 560]] }], color: 'red', at: 2.4, dur: 1.5 },
+          { type: 'trail', keys: NEUER_W.keys, at: 2.6, dur: 0.3, width: 4 },
+          { type: 'label', anchor: NEUER_W, text: '像弹簧 · 二次起跳', at: 3.0, dy: -190, dx: 60 },
         ],
       },
       // 33.95–37.38 回放：用身体封出底线
       {
-        type: 'play', dur: 3.43, from: 32.6, to: 35.2,
+        type: 'play', dur: 3.43, from: 32.6, to: 35.2, track: 'sq',
         shots: [{ block: 33.35 }],
         view: [[0, 900, 540, 1.0], [3.43, 900, 540, 1.04]],
         items: [
-          { type: 'ripple', center: [840, 640], r: 110, at: 0.6 },
-          { type: 'label', anchor: [840, 560], text: '身体封堵 · 挡出底线', at: 0.9, dy: -120, dx: -60 },
+          { type: 'footring', center: NEUER_S, r: 75, at: 0.2, dur: 0.3 },
+          { type: 'trail', keys: NEUER_S.keys, at: 0.3, dur: 0.3, width: 4 },
+          { type: 'label', anchor: NEUER_S, text: '身体封堵 · 挡出底线', at: 0.9, dy: -260, dx: 120 },
         ],
       },
 

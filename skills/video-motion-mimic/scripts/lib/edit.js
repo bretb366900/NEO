@@ -249,6 +249,35 @@ export class EditBoard extends FootageBoard {
     return `frames/f${String(i + 1).padStart(5, '0')}.jpg`;
   }
 
+  /**
+   * 坐标解析：除了固定坐标 / 跟踪球员 id，还支持手动关键帧
+   *   { keys: [[原视频秒, x, y], ...] }  —— x,y 是该时刻画面里的像素（或已标定时的球场米 → 用 world: true）
+   * 像素关键帧会用本段跟踪换算到参考坐标再插值，所以光圈能跟着镜头和球员一起动。
+   */
+  resolve(p) {
+    if (p && !Array.isArray(p) && Array.isArray(p.keys)) {
+      const K = p.keys, src = this.src ?? K[0][0];
+      const toRef = (k) => {
+        if (p.world || !this.curTrack) return [k[1], k[2]];
+        const tk = this.trackAt(this.curTrack, k[0]); if (!tk) return [k[1], k[2]];
+        const H = tk.H, a = H[0][0], b = H[0][1], c = H[0][2], d = H[1][0], e = H[1][1], f = H[1][2], g = H[2][0], h = H[2][1], i = H[2][2];
+        // 逆单应：像素 → 参考坐标
+        const A = [[e * i - f * h, c * h - b * i, b * f - c * e], [f * g - d * i, a * i - c * g, c * d - a * f], [d * h - e * g, b * g - a * h, a * e - b * d]];
+        const w = A[2][0] * k[1] + A[2][1] * k[2] + A[2][2];
+        return [(A[0][0] * k[1] + A[0][1] * k[2] + A[0][2]) / w, (A[1][0] * k[1] + A[1][1] * k[2] + A[1][2]) / w];
+      };
+      if (src <= K[0][0]) return toRef(K[0]);
+      for (let j = 0; j < K.length - 1; j++) {
+        if (src <= K[j + 1][0]) {
+          const u = (src - K[j][0]) / (K[j + 1][0] - K[j][0]), A = toRef(K[j]), B = toRef(K[j + 1]);
+          return [lerp(A[0], B[0], u), lerp(A[1], B[1], u)];
+        }
+      }
+      return toRef(K[K.length - 1]);
+    }
+    return super.resolve(p);
+  }
+
   /** 跟踪数据：返回某段跟踪在原视频时间 src 处的 H 和球员位置 */
   trackAt(name, src) {
     const T = this.fs.tracks[name];
@@ -380,6 +409,7 @@ export class EditBoard extends FootageBoard {
   }
 
   drawFreeze(seg, lt) {
+    this.curTrack = null; this.src = seg.src ?? null;
     // 定格图来自 loader；尺寸为原片尺寸
     this.images[seg.image] = this.loader.get(seg.image);
     seg.calibW = this.srcW;
@@ -393,6 +423,13 @@ export class EditBoard extends FootageBoard {
 
   /** 轨迹：用本段跟踪数据的历史位置 */
   draw_trail(it, p, et) {
+    if (Array.isArray(it.keys)) {   // 关键帧路径：从第一个关键帧画到当前位置
+      const pts = [], save = this.src;
+      for (let x = it.keys[0][0]; x <= save; x += 1 / 30) { this.src = x; pts.push(this.resolve(it)); }
+      this.src = save; pts.push(this.resolve(it));
+      if (pts.length < 2) return;
+      return this.draw_run({ ...it, points: pts, arrow: it.arrow ?? true }, 1, et);
+    }
     const T = this.fs.tracks[this.curTrack];
     const pts = [];
     for (let s = it.fromSrc; s <= this.src; s += 1 / T.fps) {
