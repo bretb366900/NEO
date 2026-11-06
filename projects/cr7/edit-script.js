@@ -21,7 +21,7 @@ export function buildScript(D) {
   return {
     brand: { name: 'NEO', tag: '定格推演' },
     fps: 30, frameCount: 2480, srcW: 1920, srcH: 1080,
-    fadeOut: 0.35, showSubtitles: true, subSize: 44, ringFlat: 0.22,
+    fadeOut: 0.35, showSubtitles: false, ringFlat: 0.22,
     opener: {
       tag: '1分钟战术拆解 # TACTICAL BREAKDOWN',
       line1: '居然有人说C罗踩单车', line2: '全是花架子？',
