@@ -1,0 +1,11 @@
+{"look":[44,-10],"ignore":[[0,0,1440,340],[1200,0,1440,140]],"constraints":[
+ {"kind":"point","pitch":[36,-20.16],"img":[147,507]},
+ {"kind":"point","pitch":[52.5,-34],"img":[720,353]},
+ {"kind":"point","pitch":[47,-9.16],"img":[1067,567]},
+ {"name":"byline","kind":"line_x","value":52.5,"guide":[[[880,400],[1430,560],30]]},
+ {"name":"box front","kind":"line_x","value":36,"guide":[[[330,600],[1430,1050],40]]},
+ {"name":"far touch","kind":"line_y","value":-34,"guide":[[[20,370],[690,353],24]]},
+ {"name":"box far","kind":"line_y","value":-20.16,"guide":[[[170,505],[1000,462],30]]},
+ {"name":"six front","kind":"line_x","value":47,"guide":[[[1085,573],[1430,686],16]]},
+ {"name":"arc","kind":"circle","center":[41.5,0],"r":9.15,"guide":[[[370,650],[860,812],14]]}
+]}

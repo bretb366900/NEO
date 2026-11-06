@@ -306,8 +306,9 @@ export class EditBoard extends FootageBoard {
       const a = 1 - prog(lt, 0, 0.5);
       if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${0.3 * a})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
     }
-    if (tk && seg.items) {
-      this.live = tk.live;
+    if (seg.items) {
+      // 没有跟踪数据时（如近景回放），图元坐标即原图像素（只建议用标签）
+      this.live = tk ? tk.live : {};
       this.curTrack = seg.track;
       ctx.save();
       this.drawItems(seg, lt, 'under');
