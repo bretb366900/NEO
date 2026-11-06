@@ -21,7 +21,8 @@ opener: {
   line1: '别以为拜仁遇到密集防守', line2: '只会下底传中？',
   at: 0.0, line1At: 0.06, line2At: 0.3,
   top: 740, left: 56, scale: 0.78,        // 位置/大小按画面空位调整（1080 高基准）
-  en: { text: "Twice, Bayern broke it open, and saw straight through Atlético's wall.", at: 2.68, cps: 26 },
+  // en: 已取消（片头不打英文）
+  // en: { text: "Twice, Bayern broke it open, and saw straight through Atlético's wall.", at: 2.68, cps: 26 },
   out: 5.2,                                 // 开始淡出的时间（成片秒）
 }
 ```
@@ -37,7 +38,7 @@ opener: {
 | `view` | 取景关键帧 `[[局部秒, 中心x, 中心y, 缩放]]`，坐标是原图像素，缩放 1 = 铺满 |
 | `track` | 跟踪名（data.json 里的 tracks 键），有它图元才能贴地、`'kane'` 这类 id 才能跟人 |
 | `items` | 图元（同下），点位可以写跟踪球员 id 字符串 |
-| `shots` | `[{kick, net}]` 原视频秒，用于射门/进网音效 |
+| `shots` | `[{kick, net?, block?}]` 原视频秒：起脚踢球声、进网声、扑救闷响 |
 | `cutFlash` | 已废弃（现为硬切，无效果） |
 | `wipe` | 段首使用细荧光绿斜线揭开式转场（全片只用一次），`wipeDur` 默认 0.55s |
 | `whipIn` / `whipOut` | 段首从放大模糊拉回 / 段尾急推模糊（秒），两段相接即“甩镜”转场 |

@@ -22,6 +22,7 @@ description: 视频动效模仿（NEO 战术推演剪辑）。用户给一段参
 | `splice_voice.py` | 用户补录某一句时，精确替换进原口播 |
 | `calibrate.py` | 场地线标定 → 摄像机参数和单应矩阵 H（球场米 ↔ 像素） |
 | `track_clip.py` | 一段连贯镜头的逐帧镜头跟踪 + 球员跟踪，写进 data.json |
+| `track_pixels.py` | 无法标定的镜头：以参考帧像素为坐标做画面跟踪 |
 | `pitch_coords.py` | 标定帧像素 → 球场坐标；`--detect` 列出自动检测到的球员 |
 | `slowmo.sh` | 慢放段 90fps 插帧 |
 | `sfx.py` | 合成音效（无版权）并混进口播，口播时自动压低 |

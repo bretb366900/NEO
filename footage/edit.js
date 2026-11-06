@@ -188,9 +188,11 @@ export class EditBoard extends FootageBoard {
         if (seg.title.strike) { add(seg.start + seg.title.strike.at, 'swish', 1.2); add(seg.start + seg.title.strike.at + 0.12, 'pop', 1.0); }
       }
       for (const sh of seg.shots || []) {
-        const k = this.outTime(seg, sh.kick), n = this.outTime(seg, sh.net);
+        const k = this.outTime(seg, sh.kick), n = sh.net != null ? this.outTime(seg, sh.net) : -1;
         if (k > seg.start + 0.02 && k < seg.end) add(k, 'kick');
-        if (n > seg.start + 0.02 && n < seg.end - 0.02) add(n, 'net');
+        if (sh.net != null && n > seg.start + 0.02 && n < seg.end - 0.02) add(n, 'net');
+        // 扑救：球打在门将身上的闷响
+        if (sh.block != null) { const b = this.outTime(seg, sh.block); if (b > seg.start + 0.02 && b < seg.end) add(b, 'kick', 0.85); }
       }
       for (const it of seg.items || []) {
         if ((it.dur ?? 0.7) < 0.05) continue;   // 预先显示的复用图元不发声
@@ -200,7 +202,7 @@ export class EditBoard extends FootageBoard {
       }
     }
     const O = this.fs.opener;
-    if (O) {
+    if (O && O.sfx) {   // 片头默认不加音效、不打英文（用户要求）
       add(O.at + 0.04, 'whoosh', 0.8); add(O.at + 0.06, 'pop', 0.8); add(O.at + (O.line2At ?? 0.3), 'hit', 0.9);
       if (O.en) {
         const E = O.en, cps = E.cps ?? 26;
