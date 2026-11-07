@@ -7,7 +7,7 @@
 export function buildScript(D) {
   const F = D.feet;
   const K = (a) => ({ keys: a });
-  const CA = K(F.crA), MA = K(F.maA), CB = K(F.crB), MB = K(F.maB), CC = K(F.crC), MC = K(F.maC);
+  const CA = K(F.crA), MA_ = K(F.maA), CB = K(F.crB), MB = K(F.maB), CC = K(F.crC), MC = K(F.maC);
   const at = (k, t) => { const a = k.keys; let b = a[0]; for (const x of a) if (x[0] <= t) b = x; return { keys: [[b[0], b[1], b[2]]] }; };
   const fkey = (src) => `frames/f${String(Math.round(src * 30) + 1).padStart(5, '0')}.jpg`;
   const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -16,6 +16,11 @@ export function buildScript(D) {
   const label = (anchor, text, a, color = 'lime', x = {}) => ({ type: 'label', anchor, text, color, at: a, dy: -170, dx: 60, ...x });
   const off = (k, t, dx, dy) => { const p = at(k, t).keys[0]; return { keys: [[p[0], p[1] + dx, p[2] + dy]] }; };
   const V = [[0, 960, 540, 1.0]];
+  // 黑屏战术板：主机位 21.7 的标定机位（KA 标定 + 画面跟踪换算），球员位置 = 球场米
+  const KCAM = [-33.8661, 76.1199, 20.2123, -41.9868, 1.8425, 7029.8153, 0.008];
+  const CR = [-35.4, 10.5], MA = [-37.1, 10.0];
+  const KCAM1 = [-33.8661, 76.1199, 20.2123, -33.3988, -2.8946, 5160.8003, 0.0003];   // 主机位 19.8
+  const CR1 = [-27.2, 10.4], MA1 = [-31.5, 7.4];
   const VA = [[0, 1180, 540, 1.0]];   // 主机位：C罗和马蒂普在画面偏右，4:3 取景右移
 
   return {
@@ -33,26 +38,46 @@ export function buildScript(D) {
       { dir: 'slowC', start: 36.0, fps: 90, count: 227 },
     ],
     tracks: D.tracks,
+    chromeH: 178,   // 顶栏加高，黑条盖住右上角 UEFA 台标
     subtitles: D.vo.map((v) => ({ at: v.start, end: v.end, text: v.text })),
     segments: [
       // 0–5.14 片头：近景（C罗持球，不剧透）
       { type: 'play', dur: 5.14, from: 55.9, to: 61.04, view: [[0, 960, 540, 1.0], [5.14, 960, 540, 1.05]] },
 
-      // 5.14–8.59 主机位远景：禁区一对一（唯一转场）
+      // 5.14–6.94 主机位远景：禁区一对一（唯一转场）
       {
-        type: 'play', dur: 3.45, from: 19.0, to: 20.6, wipe: true, track: 'tA', view: VA,
+        type: 'play', dur: 1.8, from: 19.0, to: 19.8, wipe: true, track: 'tA', view: VA,
         items: [
-          ring(CA, 'lime', 1.4, 34), ring(MA, 'red', 1.6, 34),
-          label(CA, 'C罗 · 禁区一对一', 1.7, 'lime', { dx: 40 }),
-          label(MA, '马蒂普', 2.1, 'red', { dx: -40 }),
+          ring(CA, 'lime', 0.9, 34), ring(MA_, 'red', 1.05, 34),
+          label(CA, 'C罗 · 禁区一对一', 1.15, 'lime', { dx: 40 }),
         ],
       },
-      // 8.59–10.46 没有用速度硬吃
+      // 6.94–9.74 黑屏战术板①（主机位 19.8 同机位长出 → 俯视看全局）：孤立的一对一，身后没有补防
       {
-        type: 'play', dur: 1.87, from: 20.6, to: 21.2, track: 'tA', view: VA,
+        type: 'board', dur: 2.8, image: fkey(19.8), clock: '一对一', camera: KCAM1,
+        timing: { fadeIn: 0.35, rise: 0.75, hold: 1.1, back: 0.6 },
+        top: { x: -34, y: 2.5, h: 62, zoom: 0.34 },
+        view: [[0, 1180, 540, 1.0], [0.35, 1180, 540, 1.0], [1.1, 960, 540, 1.0], [2.2, 960, 540, 1.0], [2.8, 1180, 540, 1.0]],
+        players: [
+          ...[[-35.7, -8.1], [-25.2, -13.5]].map((p) => ({ p, team: 'home' })),
+          { p: CR1, team: 'home', num: 7 },
+          ...[[-33.9, -3.8], [-24.7, -10.0], [-23.2, -7.1], [-18.5, -19.0]].map((p) => ({ p, team: 'away' })),
+          { p: MA1, team: 'away', num: 32 },
+        ],
         items: [
-          ring(CA, 'lime', 0, 34, { dur: 0.01 }), ring(MA, 'red', 0, 34, { dur: 0.01 }), route(CA, 'lime', 0.1, 20.0),
-          label(CA, '不靠速度硬吃', 0.3),
+          { type: 'pass', thin: true, points: [CR1, MA1], color: 'lime', arrow: false, at: 1.1, dur: 0.3 },
+          { type: 'zone', points: [[-33.2, 3.5], [-47, 3.5], [-47, 16], [-33.2, 16]], color: 'lime', fill: 0.12, at: 1.2, dur: 0.4 },
+          { type: 'label', anchor: [-40, 12], text: '身后空当 · 无人补防', color: 'lime', at: 1.35, dy: 0, dx: 0 },
+          { type: 'measure', a: MA1, b: [-33.9, -3.8], color: 'red', at: 1.6, dur: 0.3 },
+          { type: 'label', anchor: [-32.7, 1.8], text: '最近队友 · 11米外', color: 'red', at: 1.75, dy: -10, dx: 270 },
+        ],
+      },
+      // 9.74–10.46 降回后同一帧继续：没有用速度硬吃
+      {
+        type: 'play', dur: 0.72, from: 19.8, to: 20.15, warm: true, track: 'tA', view: VA,
+        items: [
+          ring(CA, 'lime', 0.02, 34, { dur: 0.15 }), ring(MA_, 'red', 0.02, 34, { dur: 0.15 }),
+          label(CA, '不靠速度硬吃', 0.1, 'lime', { dur: 0.25 }),
         ],
       },
       // 10.46–14.29 高机位：连续单车 + 跨步虚晃
@@ -89,10 +114,10 @@ export function buildScript(D) {
         // 镜头：推近 C罗（假象箭头）→ 平移到马蒂普 → 略拉开
         view: [[0, 1180, 540, 1.0], [1.0, 1480, 690, 1.45], [1.8, 1480, 690, 1.45], [2.5, 1380, 700, 1.45], [3.95, 1420, 680, 1.32]],
         items: [
-          ring(at(CA, 21.6), 'lime', 0.1, 34), ring(at(MA, 21.6), 'red', 0.2, 34),
+          ring(at(CA, 21.6), 'lime', 0.1, 34), ring(at(MA_, 21.6), 'red', 0.2, 34),
           { type: 'run', thin: true, points: [at(CA, 21.6), off(CA, 21.6, 170, -70)], color: 'lime', at: 0.6, dur: 0.6 },
           label(off(CA, 21.6, 170, -70), '假象 · 向右突破', 1.0, 'lime', { dy: -60 }),
-          label(at(MA, 21.6), '威慑 · 右脚', 2.0, 'red', { dx: -80, dy: -200 }),
+          label(at(MA_, 21.6), '威慑 · 右脚', 2.0, 'red', { dx: -80, dy: -200 }),
         ],
       },
       // 26.5–29.64 高机位：锁死防守球员重心
@@ -103,26 +128,33 @@ export function buildScript(D) {
           label(MB, '重心被锁死', 0.8, 'red', { dx: 80 }),
         ],
       },
-      // 29.64–32.1 定格（侧面）：选择题——两条路
+      // 29.64–33.24 黑屏战术板（主机位 21.7 同机位长出 → 升到俯视讲两条路 → 降回淡回画面）：选择题
       {
-        type: 'freeze', dur: 2.46, src: 37.0, image: fkey(37.0), H: I3, clock: '选择题', exit: true,
-        // 镜头：推近两人 → 横移带出球门方向（右脚爆射路线）
-        view: [[0, 960, 540, 1.0], [0.7, 700, 600, 1.35], [1.6, 900, 520, 1.25], [2.46, 920, 520, 1.25]],
+        type: 'board', dur: 3.6, image: fkey(21.7), clock: '选择题', camera: KCAM,
+        timing: { fadeIn: 0.4, rise: 0.85, hold: 1.6, back: 0.75 },
+        top: { x: -42, y: 2.8, h: 62, zoom: 0.38 },
+        view: [[0, 1180, 540, 1.0], [0.4, 1180, 540, 1.0], [1.25, 960, 540, 1.0], [2.85, 960, 540, 1.0], [3.6, 1180, 540, 1.0]],
+        players: [
+          ...[[-34.7, -5.7], [-39.3, -4.9]].map((p) => ({ p, team: 'home' })),
+          { p: CR, team: 'home', num: 7 },
+          ...[[-35.1, -1.8], [-38.1, 4.6], [-49.9, 3.2]].map((p) => ({ p, team: 'away' })),
+          { p: MA, team: 'away', num: 32 },
+        ],
         items: [
-          ring(at(CC, 37.0), 'lime', 0.1, 45), ring(at(MC, 37.0), 'red', 0.15, 45),
-          { type: 'pass', thin: true, points: [at(CC, 37.0), { keys: [[37.0, 1520, 360]] }], color: 'lime', at: 0.3, dur: 0.5 },
-          { type: 'run', thin: true, points: [at(CC, 37.0), off(CC, 37.0, -160, 60)], color: 'lime', at: 0.6, dur: 0.5 },
-          label({ keys: [[37.0, 1300, 420]] }, '不交重心 → 右脚爆射', 0.8, 'lime', { dy: -40, dx: 0 }),
-          label(off(CC, 37.0, -160, 60), '交出重心 → 左脚摆脱', 1.2, 'lime', { dy: 90, dx: 0 }),
+          { type: 'footring', center: MA, r: 1.1, color: 'red', at: 1.25, dur: 0.3 },
+          { type: 'pass', thin: true, points: [CR, [-52.5, -2.0]], color: 'lime', at: 1.35, dur: 0.4 },
+          { type: 'label', anchor: [-46, 3], text: '不交重心 · 右脚爆射', color: 'lime', at: 1.55, dy: -60, dx: 0 },
+          { type: 'run', thin: true, points: [CR, [-38.2, 10.4], [-40.4, 11.4]], color: 'lime', at: 1.9, dur: 0.4 },
+          { type: 'label', anchor: [-40.4, 11.4], text: '交出重心 · 左脚摆脱', color: 'lime', at: 2.1, dy: 80, dx: -40 },
         ],
       },
-      // 32.1–36.71 主机位：右脚的威慑，随时可以直接爆射
+      // 33.24–36.71 主机位：右脚的威慑，随时可以直接爆射
       {
-        type: 'play', dur: 4.61, from: 20.2, to: 21.6, warm: true, track: 'tA', view: VA,
+        type: 'play', dur: 3.47, from: 20.5, to: 21.6, warm: true, track: 'tA', view: VA,
         items: [
-          ring(CA, 'lime', 0.05, 34), ring(MA, 'red', 0.1, 34),
-          { type: 'pass', thin: true, points: [CA, { keys: [[21.0, 30, 330]] }], color: 'lime', at: 0.6, dur: 0.8 },
-          label(CA, '黄金右脚 · 随时爆射', 1.0),
+          ring(CA, 'lime', 0.05, 34), ring(MA_, 'red', 0.1, 34),
+          { type: 'pass', thin: true, points: [CA, { keys: [[21.0, 30, 330]] }], color: 'lime', at: 0.5, dur: 0.7 },
+          label(CA, '黄金右脚 · 随时爆射', 0.8),
         ],
       },
       // 36.71–38.11 定格（主机位）：马蒂普交出重心 —— 推近
@@ -130,8 +162,8 @@ export function buildScript(D) {
         type: 'freeze', dur: 1.4, src: 21.75, image: fkey(21.75), H: I3, clock: '单车虚晃',
         view: [[0, 1180, 540, 1.0], [1.0, 1400, 700, 1.45], [1.4, 1400, 700, 1.47]],
         items: [
-          ring(at(MA, 21.75), 'red', 0.1, 34), ring(at(CA, 21.75), 'lime', 0.2, 34),
-          label(at(MA, 21.75), '马蒂普 · 交出重心', 0.5, 'red', { dx: -60 }),
+          ring(at(MA_, 21.75), 'red', 0.1, 34), ring(at(CA, 21.75), 'lime', 0.2, 34),
+          label(at(MA_, 21.75), '马蒂普 · 交出重心', 0.5, 'red', { dx: -60 }),
         ],
       },
       // 38.11–39.5 同一瞬间切到高机位定格（机位切换），从近推到更近
@@ -148,7 +180,7 @@ export function buildScript(D) {
       {
         type: 'play', dur: 3.98, from: 21.6, to: 22.6, warm: true, track: 'tA', view: VA,
         items: [
-          ring(CA, 'lime', 0, 34, { dur: 0.01 }), ring(MA, 'red', 0, 34, { dur: 0.01 }), route(CA, 'lime', 0.1, 21.6),
+          ring(CA, 'lime', 0, 34, { dur: 0.01 }), ring(MA_, 'red', 0, 34, { dur: 0.01 }), route(CA, 'lime', 0.1, 21.6),
           label(CA, '屈膝蹬地 · 左脚拨球摆脱', 0.8),
         ],
       },

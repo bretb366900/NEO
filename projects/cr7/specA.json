@@ -1,0 +1,10 @@
+{"look":[-42,-5],"ignore":[[0,0,1920,110]],"constraints":[
+ {"kind":"point","pitch":[-36,-20.16],"img":[1542,135]},
+ {"kind":"point","pitch":[-52.5,-20.16],"img":[383,116]},
+ {"kind":"point","pitch":[-47,-9.16],"img":[644,304]},
+ {"kind":"point","pitch":[-47,9.16],"img":[380,712]},
+ {"name":"box front","kind":"line_x","value":-36,"axis":"x","guide":[[[1440,1000],[1535,180],30]]},
+ {"name":"box far","kind":"line_y","value":-20.16,"guide":[[[420,117],[1500,135],30]]},
+ {"name":"goal line","kind":"line_x","value":-52.5,"guide":[[[20,515],[360,130],20]]},
+ {"name":"six front","kind":"line_x","value":-47,"guide":[[[630,320],[400,690],16]]}
+]}

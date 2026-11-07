@@ -408,12 +408,14 @@ export class FootageBoard extends Board {
   drawChrome(seg, lt) {
     const { ctx, U } = this;
     const { width: W } = this.canvas;
-    const g = ctx.createLinearGradient(0, 0, 0, 150 * U);
+    // 顶栏高度可调（script.chromeH）：盖住原片记分牌和台标（如 UEFA 台标），不用修图抹
+    const chH = (this.fs.chromeH ?? 150) * U;
+    const g = ctx.createLinearGradient(0, 0, 0, chH);
     g.addColorStop(0, 'rgba(6,9,10,0.99)');
     g.addColorStop(0.72, 'rgba(6,9,10,0.97)');
     g.addColorStop(1, 'rgba(6,9,10,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, 150 * U);
+    ctx.fillRect(0, 0, W, chH);
     this.drawBrand();
     // 右上角状态标记
     const freeze = seg.type === 'freeze' || seg.type === 'board';

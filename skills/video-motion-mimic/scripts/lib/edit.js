@@ -441,6 +441,8 @@ export class EditBoard extends FootageBoard {
       if (a > 0) { ctx.fillStyle = `rgba(0,0,0,${0.3 * a})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
     }
     if (seg.items) {
+      const rf0 = this.fs.ringFlat;
+      if ('ringFlat' in seg) this.fs.ringFlat = seg.ringFlat;   // 段落可单独覆盖 ringFlat（null = 按球场透视画光圈）
       // 没有跟踪数据时（如近景回放），图元坐标即原图像素（只建议用标签）
       this.live = tk ? tk.live : {};
       this.curTrack = seg.track;
@@ -448,6 +450,7 @@ export class EditBoard extends FootageBoard {
       this.drawItems(seg, lt, 'under');
       this.drawItems(seg, lt, 'over');
       ctx.restore();
+      this.fs.ringFlat = rf0;
     }
   }
 
