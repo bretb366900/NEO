@@ -18,6 +18,12 @@ export class EditBoard extends FootageBoard {
   }
 
   render(t) {
+    const sg = this.fs.segments[this.segAt(t)];
+    if (sg.type === 'board') {
+      const { ctx } = this; this.time = t;
+      ctx.save(); this.drawBoardSeg(sg, t - sg.start); this.drawChrome(sg, t - sg.start); ctx.restore();
+      this.drawWipes(t); this.drawOpener(t); return;
+    }
     super.render(t);
     // 开头进球：射门前短暂黑屏，不给观众看到进球过程
     const seg = this.fs.segments[this.segAt(t)];
@@ -179,6 +185,7 @@ export class EditBoard extends FootageBoard {
     const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
     for (const seg of this.fs.segments) {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
+      if (seg.type === 'board') { add(seg.start, 'whoosh', 1.0); add(seg.start + seg.timing.fadeIn, 'sweep', 1.0); add(seg.start + seg.timing.fadeIn + seg.timing.rise + seg.timing.hold, 'whoosh', 0.9); }
       if (seg.wipe) add(seg.start, 'whoosh', 1.0);
       if (seg.whipOut) add(seg.end - seg.whipOut, 'whoosh', 0.9);
       if (seg.blackOut) add(seg.start + seg.dur - seg.blackOut, 'boom');
@@ -252,6 +259,71 @@ export class EditBoard extends FootageBoard {
     saveCtx.save(); saveCtx.globalAlpha = 1; saveCtx.drawImage(L, 0, 0); saveCtx.restore();
   }
 
+  /**
+   * 黑屏战术板段（type: 'board'）：从定格画面同机位“长出”战术板 → 升到俯视 → 讲完降回原机位、淡回画面。
+   * seg = { image, camera: [cx,cy,cz,tx,ty,f,roll]（标定得到的转播机位）, top: {x,y,h}（俯视位置）,
+   *         timing: {fadeIn, rise, hold, back}, players: [{p:[x,y], team:'home'|'away', num?}], items: [...] }
+   * 图元坐标用球场米。
+   */
+  camH(p) {
+    const [cx, cy, cz, tx, ty, f, roll] = p, W = this.srcW, Hh = this.srcH;
+    const C = [cx, cy, cz], T = [tx, ty, 0];
+    const sub = (a, b) => a.map((v, i) => v - b[i]), nrm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const fwd = nrm(sub(T, C)), up = [0, 0, 1];
+    let right = nrm(cross(up, fwd)); let down = cross(right, fwd);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const r_ = right.map((v, i) => cr * v + sr * down[i]), d_ = right.map((v, i) => -sr * v + cr * down[i]);
+    const R = [r_, d_, fwd];
+    const t = R.map((row) => -(row[0] * C[0] + row[1] * C[1] + row[2] * C[2]));
+    const K = [[f, 0, W / 2], [0, f, Hh / 2], [0, 0, 1]];
+    const M = [[R[0][0], R[0][1], t[0]], [R[1][0], R[1][1], t[1]], [R[2][0], R[2][1], t[2]]];
+    const H = K.map((row) => [0, 1, 2].map((j) => row[0] * M[0][j] + row[1] * M[1][j] + row[2] * M[2][j]));
+    return H.map((row) => row.map((v) => v / H[2][2]));
+  }
+
+  drawBoardSeg(seg, lt) {
+    const { ctx, cam, U } = this; const W = this.canvas.width, Hc = this.canvas.height;
+    const tm = seg.timing, t1 = tm.fadeIn, t2 = t1 + tm.rise, t3 = t2 + tm.hold, t4 = t3 + tm.back;
+    const P0 = seg.camera, top = seg.top;
+    const P1 = [top.x + 0.01, top.y + 0.5, top.h, top.x, top.y, P0[5] * (top.zoom ?? 0.42), 0];
+    let k = 0;
+    if (lt > t1 && lt <= t2) k = ease.inOut((lt - t1) / tm.rise); else if (lt > t2 && lt <= t3) k = 1; else if (lt > t3) k = 1 - ease.inOut(Math.min(1, (lt - t3) / tm.back));
+    const P = P0.map((v, i) => lerp(v, P1[i], k));
+    const H = this.camH(P);
+    const view = seg.view ? frames(seg.view, lt) : [this.srcW / 2, this.srcH / 2, 1];
+    cam.set(H, this.srcW, view, this.srcH);
+    // 照片层：开头淡出、结尾淡回
+    const img = this.loader.get(seg.image);
+    const photoA = lt < t1 ? 1 - ease.inOut(lt / t1) : (lt > t3 + tm.back * 0.55 ? ease.inOut(Math.min(1, (lt - t3 - tm.back * 0.55) / (tm.back * 0.45))) : 0);
+    ctx.fillStyle = '#0a0e0f'; ctx.fillRect(0, 0, W, Hc);
+    this.drawPitch();
+    // 球员圆点
+    const pa = 1 - photoA;
+    ctx.save(); ctx.globalAlpha = pa;
+    for (const pl of seg.players) {
+      const [sx, sy, kk] = cam.project(pl.p[0], pl.p[1]);
+      const r = Math.max(9 * U, Math.min(26 * U, 0.85 * kk));
+      const col = pl.team === 'home' ? '#d4ff3a' : '#ff5247';
+      ctx.shadowColor = col; ctx.shadowBlur = 12 * U; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      if (pl.num != null && r > 11 * U) { ctx.fillStyle = '#0b0f10'; ctx.font = `800 ${Math.round(r * 1.0)}px 'Noto Sans SC', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(pl.num), sx, sy + 1); }
+    }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = pa * (lt > t3 ? 1 - Math.min(1, (lt - t3) / (tm.back * 0.5)) : 1);
+    this.curTrack = null; this.live = {};
+    this._inOcclude = true;   // 战术板背景不是草地，不做球员遮挡
+    this.drawItems(seg, lt, 'under'); this.drawItems(seg, lt, 'over');
+    this._inOcclude = false;
+    ctx.restore();
+    if (img && photoA > 0.001) {
+      ctx.save(); ctx.globalAlpha = photoA;
+      const camPhoto = this.camH(P0); cam.set(camPhoto, this.srcW, view, this.srcH);
+      const [dx, dy] = cam.toScreen(0, 0); ctx.drawImage(img, dx, dy, this.srcW * cam.s, this.srcH * cam.s);
+      ctx.restore();
+    }
+  }
+
   /** 某个时刻需要的图片 key（渲染前先加载） */
   needs(t) {
     const si = this.segAt(t), seg = this.fs.segments[si];
@@ -262,7 +334,7 @@ export class EditBoard extends FootageBoard {
       const cur = seg.type === 'freeze' ? seg.image : this.frameKey(this.srcTime(seg, t - seg.start), seg);
       return [k, cur];
     }
-    if (seg.type === 'freeze') return [seg.image];
+    if (seg.type === 'freeze' || seg.type === 'board') return [seg.image];
     return [this.frameKey(this.srcTime(seg, t - seg.start), seg)];
   }
 
@@ -441,6 +513,11 @@ export class EditBoard extends FootageBoard {
 
   drawFreeze(seg, lt) {
     this.curTrack = null; this.src = seg.src ?? null;
+    // 定格可挂画面跟踪：图元可以写其他时刻的像素关键帧，统一换算到这一帧
+    if (seg.track && seg.src != null) {
+      const tk = this.trackAt(seg.track, seg.src);
+      if (tk) { seg.H = tk.H; this.curTrack = seg.track; }
+    }
     // 保底：定格没写镜头运动（只有 0–1 个关键帧）时，自动推近到标注球员的中心（用户要求定格必须有镜头移动）
     if (!seg._autoView && (!seg.view || seg.view.length < 2)) {
       seg._autoView = true;

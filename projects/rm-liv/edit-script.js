@@ -17,6 +17,7 @@ export function buildScript(D) {
   const pass = (a, b, at_, dur = 0.6, x = {}) => ({ type: 'pass', thin: true, points: [a, b], color: 'lime', at: at_, dur, ...x });
   const label = (anchor, text, a, color = 'lime', x = {}) => ({ type: 'label', anchor, text, color, at: a, dy: -160, dx: 60, ...x });
   const W = [[0, 960, 560, 1.0]];
+  const KCAM = [2.28676, 42.69708, 14.89923, -22.23062, -4.96103, 3454.37367, 0.01537];   // 11.2s 远景标定机位（K112）
 
   return {
     brand: { name: 'NEO', tag: '定格推演' },
@@ -68,22 +69,39 @@ export function buildScript(D) {
           pass(at(PEPE, 9.8), at(C2, 11.2), 1.3, 0.8),
         ],
       },
-      // 16.22–20.77 定格：两次撞墙，把防线“吸”出来 —— 推近C罗 → 平移到利物浦防线
+      // 16.22–18.0 定格：两次撞墙 —— 推近C罗，两条撞墙路线
       {
-        type: 'freeze', dur: 4.55, src: 11.2, image: fkey(11.2), track: 'w', clock: '撞墙配合', exit: true,
-        view: [[0, 1100, 560, 1.0], [0.9, 1150, 560, 1.32], [2.0, 1150, 560, 1.32], [3.0, 820, 520, 1.3], [4.55, 860, 520, 1.25]],
+        type: 'freeze', dur: 1.78, src: 11.2, image: fkey(11.2), track: 'w', clock: '撞墙配合',
+        view: [[0, 1100, 560, 1.0], [0.8, 1150, 560, 1.3], [1.78, 1150, 560, 1.33]],
         items: [
           ring(P(11.2, 1196, 672), 'lime', 0.1),
-          pass(at(C1, 8.1), at(PEPE, 9.4), 0.4, 0.4), pass(at(PEPE, 9.8), at(C2, 11.2), 0.7, 0.4),
-          label(P(11.2, 1196, 672), '连续两次 · 撞墙', 1.0),
-          ...[[540, 613], [698, 530], [920, 438], [1264, 425]].map(([x, y], i) => ring(P(11.2, x, y), 'red', 2.3 + i * 0.1)),
-          label(P(11.2, 698, 530), '利物浦防线 · 被吸出来', 2.7, 'red', { dx: -20 }),
+          pass(at(C1, 8.1), at(PEPE, 9.4), 0.3, 0.4), pass(at(PEPE, 9.8), at(C2, 11.2), 0.6, 0.4),
+          label(P(11.2, 1196, 672), '连续两次 · 撞墙', 0.8),
         ],
       },
-      // 20.77–23.30 防线松动，提速
+      // 18.0–21.9 黑屏战术板：同机位从定格长出 → 升到俯视看全局 → 降回原机位淡回画面
       {
-        type: 'play', dur: 2.53, from: 11.2, to: 12.05, warm: true, track: 'w', view: W,
-        items: [ring(C2, 'lime', 0.05), route(C2, 'lime', 0.1, 11.2), label(C2, '提速开始', 0.5)],
+        type: 'board', dur: 3.9, image: fkey(11.2), clock: '全局', camera: KCAM,
+        timing: { fadeIn: 0.45, rise: 0.9, hold: 1.65, back: 0.9 },
+        top: { x: -21, y: -1, h: 78, zoom: 0.5 },
+        view: [[0, 1150, 560, 1.33], [0.45, 1100, 560, 1.18], [1.35, 960, 540, 1.0], [3.0, 960, 540, 1.0], [3.9, 960, 560, 1.0]],
+        players: [
+          ...[[-26.0, -10.8], [-26.4, -3.8], [-26.2, 1.3], [-21.5, 11.9], [-20.7, -14.2], [-18.3, -4.2], [-10.1, 6.1]].map((p) => ({ p, team: 'away' })),
+          ...[[-21.8, -9.6], [-20.9, 17.3], [-20.5, 2.0], [-12.1, -10.5], [-6.5, 7.9], [-6.4, -0.8]].map((p) => ({ p, team: 'home' })),
+          { p: [-15.8, -0.4], team: 'home', num: 7 },
+        ],
+        items: [
+          { type: 'run', thin: true, points: [[-20.7, -14.2], [-26.0, -10.8], [-26.4, -3.8], [-26.2, 1.3], [-21.5, 11.9]], color: 'red', arrow: false, at: 1.0, dur: 0.5 },
+          { type: 'zone', points: [[-25, -9], [-17, -9], [-17, 9], [-25, 9]], color: 'lime', fill: 0.12, at: 1.4, dur: 0.5 },
+          { type: 'footring', center: [-18.3, -4.2], r: 1.4, color: 'red', at: 1.5, dur: 0.35 },
+          { type: 'label', anchor: [-15.8, -0.4], text: 'C罗回撤 · 防守人贴身跟出', at: 1.7, dy: -190, dx: 160 },
+          { type: 'label', anchor: [-21, 9], text: '两条线之间 · 空当', color: 'lime', at: 2.1, dy: 90, dx: 0 },
+        ],
+      },
+      // 21.9–23.30 防线松动，提速
+      {
+        type: 'play', dur: 1.4, from: 11.2, to: 12.05, warm: true, track: 'w', view: W,
+        items: [ring(C2, 'lime', 0.05), route(C2, 'lime', 0.1, 11.2), label(C2, '提速开始', 0.3)],
       },
       // 23.30–28.28 C罗分给本泽马，本泽马不停球回敲
       {

@@ -416,10 +416,10 @@ export class FootageBoard extends Board {
     ctx.fillRect(0, 0, W, 150 * U);
     this.drawBrand();
     // 右上角状态标记
-    const freeze = seg.type === 'freeze';
+    const freeze = seg.type === 'freeze' || seg.type === 'board';
     const sp = freeze ? 1 : this.speedAt(seg, lt);
     const slowmo = !freeze && sp < 0.85;
-    const text = freeze ? `定格  ${seg.clock}` : slowmo ? `慢放  ${sp.toFixed(1)}×` : '比赛原片';
+    const text = seg.type === 'board' ? `战术板  ${seg.clock}` : freeze ? `定格  ${seg.clock}` : slowmo ? `慢放  ${sp.toFixed(1)}×` : '比赛原片';
     ctx.save();
     ctx.font = `800 ${26 * U}px ${THEME.font}`;
     const tw = ctx.measureText(text).width;
