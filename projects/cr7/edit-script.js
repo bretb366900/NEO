@@ -65,7 +65,9 @@ export function buildScript(D) {
       },
       // 14.29–17.88 定格：不是为了秀脚法
       {
-        type: 'freeze', dur: 3.59, src: 28.9, image: fkey(28.9), H: I3, clock: '单车虚晃', exit: true, view: V,
+        type: 'freeze', dur: 3.59, src: 28.9, image: fkey(28.9), H: I3, clock: '单车虚晃', exit: true,
+        // 镜头：推近 C罗 → 平移到两人之间
+        view: [[0, 960, 540, 1.0], [0.9, 920, 380, 1.4], [2.2, 990, 370, 1.45], [3.59, 990, 370, 1.48]],
         items: [
           ring(at(CB, 28.9), 'lime', 0.1, 38), ring(at(MB, 28.9), 'red', 0.2, 38),
           { type: 'pass', thin: true, points: [at(CB, 28.9), at(MB, 28.9)], color: 'lime', arrow: false, at: 0.4, dur: 0.4 },
@@ -83,7 +85,9 @@ export function buildScript(D) {
       },
       // 22.55–26.5 定格（主机位）：真实目的——制造向强侧突破的假象
       {
-        type: 'freeze', dur: 3.95, src: 21.6, image: fkey(21.6), H: I3, clock: '单车虚晃', exit: true, view: VA,
+        type: 'freeze', dur: 3.95, src: 21.6, image: fkey(21.6), H: I3, clock: '单车虚晃', exit: true,
+        // 镜头：推近 C罗（假象箭头）→ 平移到马蒂普 → 略拉开
+        view: [[0, 1180, 540, 1.0], [1.0, 1480, 690, 1.45], [1.8, 1480, 690, 1.45], [2.5, 1380, 700, 1.45], [3.95, 1420, 680, 1.32]],
         items: [
           ring(at(CA, 21.6), 'lime', 0.1, 34), ring(at(MA, 21.6), 'red', 0.2, 34),
           { type: 'run', thin: true, points: [at(CA, 21.6), off(CA, 21.6, 170, -70)], color: 'lime', at: 0.6, dur: 0.6 },
@@ -101,7 +105,9 @@ export function buildScript(D) {
       },
       // 29.64–32.1 定格（侧面）：选择题——两条路
       {
-        type: 'freeze', dur: 2.46, src: 37.0, image: fkey(37.0), H: I3, clock: '选择题', exit: true, view: V,
+        type: 'freeze', dur: 2.46, src: 37.0, image: fkey(37.0), H: I3, clock: '选择题', exit: true,
+        // 镜头：推近两人 → 横移带出球门方向（右脚爆射路线）
+        view: [[0, 960, 540, 1.0], [0.7, 700, 600, 1.35], [1.6, 900, 520, 1.25], [2.46, 920, 520, 1.25]],
         items: [
           ring(at(CC, 37.0), 'lime', 0.1, 45), ring(at(MC, 37.0), 'red', 0.15, 45),
           { type: 'pass', thin: true, points: [at(CC, 37.0), { keys: [[37.0, 1520, 360]] }], color: 'lime', at: 0.3, dur: 0.5 },
@@ -119,13 +125,23 @@ export function buildScript(D) {
           label(CA, '黄金右脚 · 随时爆射', 1.0),
         ],
       },
-      // 36.71–39.5 定格（主机位）：马蒂普交出重心
+      // 36.71–38.11 定格（主机位）：马蒂普交出重心 —— 推近
       {
-        type: 'freeze', dur: 2.79, src: 21.75, image: fkey(21.75), H: I3, clock: '单车虚晃', exit: true, view: VA,
+        type: 'freeze', dur: 1.4, src: 21.75, image: fkey(21.75), H: I3, clock: '单车虚晃',
+        view: [[0, 1180, 540, 1.0], [1.0, 1400, 700, 1.45], [1.4, 1400, 700, 1.47]],
         items: [
           ring(at(MA, 21.75), 'red', 0.1, 34), ring(at(CA, 21.75), 'lime', 0.2, 34),
-          route(MA, 'red', 0.3, 21.2, { keys: MA.keys.filter((p) => p[0] >= 21.2 && p[0] <= 21.75) }),
-          label(at(MA, 21.75), '马蒂普 · 交出重心', 0.6, 'red', { dx: -60 }),
+          label(at(MA, 21.75), '马蒂普 · 交出重心', 0.5, 'red', { dx: -60 }),
+        ],
+      },
+      // 38.11–39.5 同一瞬间切到高机位定格（机位切换），从近推到更近
+      {
+        type: 'freeze', dur: 1.39, src: 29.1, image: fkey(29.1), H: I3, clock: '换个角度', exit: true,
+        view: [[0, 1000, 420, 1.25], [1.39, 1060, 400, 1.45]],
+        items: [
+          ring(at(MB, 29.1), 'red', 0.05, 38), ring(at(CB, 29.1), 'lime', 0.1, 38),
+          route(MB, 'red', 0.2, 28.6, { keys: MB.keys.filter((p) => p[0] >= 28.6 && p[0] <= 29.1) }),
+          label(at(MB, 29.1), '重心交出去了', 0.3, 'red', { dx: 80 }),
         ],
       },
       // 39.5–43.48 主机位：屈膝蹬地，左脚拨球摆脱

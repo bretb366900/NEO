@@ -441,6 +441,16 @@ export class EditBoard extends FootageBoard {
 
   drawFreeze(seg, lt) {
     this.curTrack = null; this.src = seg.src ?? null;
+    // 保底：定格没写镜头运动（只有 0–1 个关键帧）时，自动推近到标注球员的中心（用户要求定格必须有镜头移动）
+    if (!seg._autoView && (!seg.view || seg.view.length < 2)) {
+      seg._autoView = true;
+      const v0 = (seg.view && seg.view[0]) || [0, this.srcW / 2, this.srcH / 2, 1];
+      const pts = (seg.items || []).filter((it) => it.type === 'footring').map((it) => this.resolve(it.center)).filter(Boolean);
+      if (pts.length) {
+        const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+        seg.view = [[0, v0[1], v0[2], v0[3]], [Math.min(1.0, seg.dur * 0.4), cx, cy - 60, 1.38], [seg.dur, cx, cy - 60, 1.45]];
+      }
+    }
     // 定格图来自 loader；尺寸为原片尺寸
     this.images[seg.image] = this.loader.get(seg.image);
     seg.calibW = this.srcW;
