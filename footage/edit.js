@@ -441,6 +441,11 @@ export class EditBoard extends FootageBoard {
 
   drawFreeze(seg, lt) {
     this.curTrack = null; this.src = seg.src ?? null;
+    // 定格可挂画面跟踪：图元可以写其他时刻的像素关键帧，统一换算到这一帧
+    if (seg.track && seg.src != null) {
+      const tk = this.trackAt(seg.track, seg.src);
+      if (tk) { seg.H = tk.H; this.curTrack = seg.track; }
+    }
     // 保底：定格没写镜头运动（只有 0–1 个关键帧）时，自动推近到标注球员的中心（用户要求定格必须有镜头移动）
     if (!seg._autoView && (!seg.view || seg.view.length < 2)) {
       seg._autoView = true;
