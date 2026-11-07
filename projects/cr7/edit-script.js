@@ -82,21 +82,21 @@ export function buildScript(D) {
       },
       // 10.46–14.29 高机位：连续单车 + 跨步虚晃
       {
-        type: 'play', dur: 3.83, from: 27.6, to: 28.9, track: 'tB', view: V,
+        type: 'play', dur: 3.83, from: 27.5, to: 28.6, track: 'tB', view: V,
         items: [
           ring(CB, 'lime', 0.4, 38), ring(MB, 'red', 0.5, 38), route(CB, 'lime', 0.6, 27.8),
           label(CB, '连续单车 · 跨步虚晃', 1.0),
         ],
       },
-      // 14.29–17.88 定格：不是为了秀脚法
+      // 14.29–17.88 定格：不是为了秀脚法（取 28.6：C罗在画面中部，推近后不顶到顶栏）
       {
-        type: 'freeze', dur: 3.59, src: 28.9, image: fkey(28.9), H: I3, clock: '单车虚晃', exit: true,
-        // 镜头：推近 C罗 → 平移到两人之间
-        view: [[0, 960, 540, 1.0], [0.9, 920, 380, 1.4], [2.2, 990, 370, 1.45], [3.59, 990, 370, 1.48]],
+        type: 'freeze', dur: 3.59, src: 28.6, image: fkey(28.6), H: I3, clock: '单车虚晃', exit: true,
+        // 镜头（推拉）：推近 C罗 → 平移到马蒂普 → 拉开看两人
+        view: [[0, 960, 540, 1.0], [0.9, 1060, 430, 1.42], [2.2, 1180, 420, 1.42], [3.59, 1120, 470, 1.12]],
         items: [
-          ring(at(CB, 28.9), 'lime', 0.1, 38), ring(at(MB, 28.9), 'red', 0.2, 38),
-          { type: 'pass', thin: true, points: [at(CB, 28.9), at(MB, 28.9)], color: 'lime', arrow: false, at: 0.4, dur: 0.4 },
-          label(at(CB, 28.9), '不是秀脚法', 0.6),
+          ring(at(CB, 28.6), 'lime', 0.1, 38), ring(at(MB, 28.6), 'red', 0.2, 38),
+          { type: 'pass', thin: true, points: [at(CB, 28.6), at(MB, 28.6)], color: 'lime', arrow: false, at: 0.4, dur: 0.4 },
+          label(at(CB, 28.6), '不是秀脚法', 0.6, 'lime', { dy: -260, dx: -40 }),
         ],
       },
       // 17.88–22.55 侧面远景：最后一下向右虚晃，右肩下砸，重心极低
@@ -112,7 +112,7 @@ export function buildScript(D) {
       {
         type: 'freeze', dur: 3.95, src: 21.6, image: fkey(21.6), H: I3, clock: '单车虚晃', exit: true,
         // 镜头：推近 C罗（假象箭头）→ 平移到马蒂普 → 略拉开
-        view: [[0, 1180, 540, 1.0], [1.0, 1480, 690, 1.45], [1.8, 1480, 690, 1.45], [2.5, 1380, 700, 1.45], [3.95, 1420, 680, 1.32]],
+        view: [[0, 1180, 540, 1.0], [1.0, 1480, 690, 1.45], [1.8, 1480, 690, 1.45], [2.5, 1380, 700, 1.45], [3.95, 1360, 620, 1.12]],
         items: [
           ring(at(CA, 21.6), 'lime', 0.1, 34), ring(at(MA_, 21.6), 'red', 0.2, 34),
           { type: 'run', thin: true, points: [at(CA, 21.6), off(CA, 21.6, 170, -70)], color: 'lime', at: 0.6, dur: 0.6 },
@@ -163,17 +163,17 @@ export function buildScript(D) {
         view: [[0, 1180, 540, 1.0], [1.0, 1400, 700, 1.45], [1.4, 1400, 700, 1.47]],
         items: [
           ring(at(MA_, 21.75), 'red', 0.1, 34), ring(at(CA, 21.75), 'lime', 0.2, 34),
-          label(at(MA_, 21.75), '马蒂普 · 交出重心', 0.5, 'red', { dx: -60 }),
+          label(at(MA_, 21.75), '马蒂普 · 交出重心', 0.5, 'red', { dx: -300, dy: -60, fixed: true }),
         ],
       },
       // 38.11–39.5 同一瞬间切到高机位定格（机位切换），从近推到更近
       {
         type: 'freeze', dur: 1.39, src: 29.1, image: fkey(29.1), H: I3, clock: '换个角度', exit: true,
-        view: [[0, 1000, 420, 1.25], [1.39, 1060, 400, 1.45]],
+        view: [[0, 1000, 420, 1.3], [0.6, 1000, 400, 1.45], [1.39, 980, 470, 1.15]],
         items: [
           ring(at(MB, 29.1), 'red', 0.05, 38), ring(at(CB, 29.1), 'lime', 0.1, 38),
           route(MB, 'red', 0.2, 28.6, { keys: MB.keys.filter((p) => p[0] >= 28.6 && p[0] <= 29.1) }),
-          label(at(MB, 29.1), '重心交出去了', 0.3, 'red', { dx: 80 }),
+          label(at(MB, 29.1), '重心交出去了', 0.3, 'red', { dx: 80, dy: -290 }),
         ],
       },
       // 39.5–43.48 主机位：屈膝蹬地，左脚拨球摆脱
@@ -181,7 +181,7 @@ export function buildScript(D) {
         type: 'play', dur: 3.98, from: 21.6, to: 22.6, warm: true, track: 'tA', view: VA,
         items: [
           ring(CA, 'lime', 0, 34, { dur: 0.01 }), ring(MA_, 'red', 0, 34, { dur: 0.01 }), route(CA, 'lime', 0.1, 21.6),
-          label(CA, '屈膝蹬地 · 左脚拨球摆脱', 0.8),
+          label(CA, '屈膝蹬地 · 左脚拨球摆脱', 0.8, 'lime', { dx: 60, dy: 130, fixed: true }),
         ],
       },
       // 43.48–52.64 高机位：刹不住车 → 逆足左脚致命一击，同一镜头播到球进网

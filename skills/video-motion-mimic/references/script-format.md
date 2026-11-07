@@ -7,6 +7,7 @@
   brand: { name: 'NEO', tag: '定格推演' },
   fps: 30, frameCount: 1653, srcW: 1920, srcH: 1080,   // frameCount 来自 prepare.sh 输出
   fadeOut: 0.35, showSubtitles: false,
+  chromeH: 150,          // 顶栏高度（加高可盖住台标）；labelAvoid: false 关闭胶囊自动避让
   slow: [{ dir: 'slow1', start: 10.0, fps: 90, count: 244 }],  // slowmo.sh 生成的插帧
   tracks: D.tracks,
   subtitles: D.vo.map((v) => ({ at: v.start, text: v.text })), // 仅作参考
@@ -86,7 +87,7 @@ opener: {
 | `cross` | `pos` | 红叉（被破坏） |
 | `ripple` | `center`, `r` | 扩散波纹 |
 | `lane` | `from`, `to`, `block` | 被封锁的出球线路 |
-| `label` | `anchor`, `text`(`A · B`), `dx`, `dy`, `color`, `leader` | 胶囊标签，`dy` 为屏幕像素（1080 高基准），负数在上 |
+| `label` | `anchor`, `text`(`A · B`), `dx`, `dy`, `color`, `leader`, `fixed` | 胶囊标签，`dy` 为屏幕像素（1080 高基准），负数在上；默认自动避让球员（`fixed: true` 锁定位置） |
 
 ## 新增图元
 在 `lib/edit.js` 的 `EditBoard` 里加 `draw_<type>(it, p, et)`（`p` 为出现进度 0–1，`et` 为出现后经过的秒数），用 `this.cam.project(x, y)` 把球场米转为屏幕坐标；需要音效就在 `sfxEvents()` 的映射表里加一项。

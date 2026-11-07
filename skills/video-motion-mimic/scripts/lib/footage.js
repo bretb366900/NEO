@@ -331,13 +331,21 @@ export class FootageBoard extends Board {
       const w0 = this.resolve(it.anchor);
       if (w0) {
         const { ctx, U } = this;
-        const [ax] = this.cam.project(w0[0], w0[1]);
+        const [ax, ay] = this.cam.project(w0[0], w0[1]);
         ctx.font = `700 ${size * U}px ${THEME.font}`;
         const half = (ctx.measureText(it.text.replace(' · ', '  ·  ')).width + size * U * 1.5) / 2;
         const W = this.canvas.width, m = 24 * U;
-        let x = ax + (it.dx ?? 0) * U;
-        x = Math.max(m + half, Math.min(W - m - half, x));
-        return super.draw_label({ ...it, size, dx: (x - ax) / U }, p);
+        const clampX = (dx) => { const x = Math.max(m + half, Math.min(W - m - half, ax + dx * U)); return (x - ax) / U; };
+        // 胶囊不压在球员身上：出现时检测底下有没有球员，有就挪到头顶上方 / 旁边（位置定下后不再跳）
+        let place = { dx: clampX(it.dx ?? 0), dy: it.dy ?? -42 };
+        const si = this.segAt ? this.segAt(this.time ?? 0) : 0, sgT = this.fs.segments?.[si]?.type;
+        if (this.fs.labelAvoid !== false && !this._inOcclude && sgT !== 'board' && !it.fixed) {   // 战术板（黑底）不做避让；fixed: true 可手动锁定位置
+          this._lblPlace = this._lblPlace || new Map();
+          const key = `${si}|${it.text}|${it.at}`;
+          if (!this._lblPlace.has(key)) this._lblPlace.set(key, this.labelSpot(ax, ay, half, size, it));
+          place = this._lblPlace.get(key);
+        }
+        return super.draw_label({ ...it, size, dx: place.dx, dy: place.dy }, p);
       }
       return super.draw_label({ ...it, size }, p);
     }
@@ -349,6 +357,44 @@ export class FootageBoard extends Board {
     this.cam = { project: () => [x + w / 2, y, 1] };
     super.draw_label({ ...it, size, anchor: [0, 0], dx: 0, dy: 0 }, p);
     this.cam = save;
+  }
+
+  /** 为胶囊找一个不压球员、不进顶栏、不出画的位置（屏幕像素，1080 高基准） */
+  labelSpot(ax, ay, half, size, it) {
+    const { U } = this; const W = this.canvas.width, H = this.canvas.height;
+    const h = size * U * 1.75, m = 24 * U, topY = (this.fs.chromeH ?? 150) * U + 8 * U;
+    const clampX = (dx) => { const x = Math.max(m + half, Math.min(W - m - half, ax + dx * U)); return (x - ax) / U; };
+    let img = null;
+    try { img = this.ctx.getImageData(0, 0, W, H).data; } catch (e) { img = null; }
+    const busy = (dx, dy) => {
+      const cx = ax + dx * U, cy = ay + dy * U;
+      const x0 = Math.round(cx - half - 6 * U), x1 = Math.round(cx + half + 6 * U);
+      const y0 = Math.round(cy - h / 2 - 10 * U), y1 = Math.round(cy + h / 2 + 34 * U);   // 往下多留一截：推近时人会变高
+      if (y0 < topY || y1 > H - 20 * U || x0 < 0 || x1 > W) return 1;
+      if (!img) return 0;
+      let n = 0, hit = 0;
+      for (let y = y0; y < y1; y += 4) for (let x = x0; x < x1; x += 4) {
+        const i = (y * W + x) * 4, r = img[i], g = img[i + 1], b = img[i + 2];
+        n++;
+        const grass = g > r + 8 && g > b + 4;
+        const red = r > 200 && g < 120 && b < 120;   // 红色光圈 / 线
+        if (!grass && !red) hit++;
+      }
+      return n ? hit / n : 0;
+    };
+    const dx0 = it.dx ?? 0, dy0 = it.dy ?? -42;
+    const cands = [[dx0, dy0]];
+    for (const up of [60, 120, 180, 240, 300]) cands.push([dx0, dy0 - up]);
+    const side = half / U + 70;
+    for (const dy of [dy0, dy0 - 80, -60]) { cands.push([side, dy]); cands.push([-side, dy]); }
+    cands.push([dx0, 110]);
+    let best = null;
+    for (const [dx, dy] of cands) {
+      const cdx = clampX(dx), b = busy(cdx, dy);
+      if (b < 0.06) return { dx: cdx, dy };
+      if (!best || b < best.b) best = { dx: cdx, dy, b };
+    }
+    return { dx: best.dx, dy: best.dy };
   }
 
   /** 字幕：手机观看，放大加粗，[[关键词]] 高亮 */
