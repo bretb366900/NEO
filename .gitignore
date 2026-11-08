@@ -38,3 +38,11 @@ opening-preview.mp4
 *.mp4
 projects/*/*.jpg
 projects/*/*.png
+projects/*/frames_hd/
+projects/*/hd_export/
+projects/*/hd_check_*.jpg
+projects/*/aer*/
+projects/*/*.bak*
+projects/*/*.log
+projects/*/aerial*.json
+projects/*/edit-script.*.bak.js

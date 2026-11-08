@@ -69,6 +69,10 @@ opener: {
 | `view` | 取景关键帧，开头接上一定格的取景，结尾接下一段 |
 | `players` | `[{p:[x,y], team:'home'|'away', num?}]` 球场米 |
 | `items` | 图元（球场米），不做球员遮挡 |
+| `path` | 镜头关键帧（推荐）：`[[秒, 'photo' \| {x, y, elev, azim, dist, width}], ...]`。`'photo'` = 照片机位；`azim` 相对照片机位的方位（度），`width` = 画面横向覆盖米数。有 `path` 时 `timing` 只需 `{fadeIn, back}`（照片淡出 / 淡回） |
+| `figure` | 球员画法：默认 `'pictogram'`（立牌小人，参考视频样式）；`'solid'` 立体小人；`style: 'dots'` = 旧圆点 |
+| `players[]` | `{p:[x,y], team:'home'(主角方，绿)\|'away'(对手，红), tag?, hl?, hlAt?, stride?, ghost?:[[x,y]...], ghostAt?}`：`tag` 头顶小标签，`hl` 脚下地面柔光，`ghost` 残影 |
+| `ball` | 球的位置 `[x, y]`（球场米） |
 
 ## 图元 items（坐标：球场米，或跟踪球员 id，或关键帧）
 坐标也可以写 `{ keys: [[原视频秒, 像素x, 像素y], ...] }`：该时刻画面里球员脚下像素，渲染时用本段跟踪（`track`）换算并插值，光圈 / 标签跟着球员走；`trail` 写 `keys` 时画出从第一个关键帧到当前的路线箭头。

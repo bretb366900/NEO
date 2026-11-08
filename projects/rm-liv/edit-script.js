@@ -81,7 +81,7 @@ export function buildScript(D) {
       },
       // 18.0–21.9 黑屏战术板：同机位从定格长出 → 升到俯视看全局 → 降回原机位淡回画面
       {
-        type: 'board', dur: 3.9, image: fkey(11.2), clock: '全局', camera: KCAM,
+        type: 'board', style: 'dots', dur: 3.9, image: fkey(11.2), clock: '全局', camera: KCAM,
         timing: { fadeIn: 0.45, rise: 0.9, hold: 1.65, back: 0.9 },
         top: { x: -21, y: -1, h: 78, zoom: 0.5 },
         view: [[0, 1150, 560, 1.33], [0.45, 1100, 560, 1.18], [1.35, 960, 540, 1.0], [3.0, 960, 540, 1.0], [3.9, 960, 560, 1.0]],

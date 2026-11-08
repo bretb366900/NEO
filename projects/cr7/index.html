@@ -22,6 +22,7 @@
     const canvas = document.getElementById('c'); canvas.width = w; canvas.height = h;
     const D = await fetch('data.json').then((r) => r.json());
     const script = buildScript(D);
+    if (D.hd && !script.hd) script.hd = D.hd;   // AI 还原后的定格图（hd_import.py 写入）
     const cache = new Map();
     const loader = {
       get: (k) => cache.get(k) || null,

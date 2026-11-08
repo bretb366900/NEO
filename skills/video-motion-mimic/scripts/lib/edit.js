@@ -279,42 +279,269 @@ export class EditBoard extends FootageBoard {
     const K = [[f, 0, W / 2], [0, f, Hh / 2], [0, 0, 1]];
     const M = [[R[0][0], R[0][1], t[0]], [R[1][0], R[1][1], t[1]], [R[2][0], R[2][1], t[2]]];
     const H = K.map((row) => [0, 1, 2].map((j) => row[0] * M[0][j] + row[1] * M[1][j] + row[2] * M[2][j]));
-    return H.map((row) => row.map((v) => v / H[2][2]));
+    // 用恒为正的量归一化（不用 H[2][2]：场地原点落到镜头背后时它会过零、变号）→ w > 0 即在镜头前
+    const sN = Math.hypot(H[2][0], H[2][1], H[2][2]);
+    return H.map((row) => row.map((v) => v / sN));
+  }
+
+  /** 战术板低机位时：落在镜头背后的地面部分裁掉（否则投影翻转、整屏被填满） */
+  path(points, close = false) {
+    if (!this._clipW || !this.cam.H) return super.path(points, close);
+    const { ctx, cam } = this; const H = cam.H, eps = 0.03;
+    const w = (p) => H[2][0] * p[0] + H[2][1] * p[1] + H[2][2];
+    const cut = (a, b) => { const wa = w(a), wb = w(b), t = (eps - wa) / (wb - wa); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    const runs = [];
+    if (close) {   // Sutherland–Hodgman，单个平面 w > eps
+      const out = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length], ia = w(a) > eps, ib = w(b) > eps;
+        if (ia) out.push(a);
+        if (ia !== ib) out.push(cut(a, b));
+      }
+      if (out.length >= 3) runs.push(out);
+    } else {
+      let cur = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], ia = w(a) > eps;
+        if (ia) cur.push(a);
+        const b = points[i + 1]; if (!b) break;
+        const ib = w(b) > eps;
+        if (ia && !ib) { cur.push(cut(a, b)); runs.push(cur); cur = []; }
+        else if (!ia && ib) cur.push(cut(a, b));
+      }
+      if (cur.length >= 2) runs.push(cur);
+    }
+    ctx.beginPath();
+    for (const r of runs) { r.forEach(([x, y], i) => { const [sx, sy] = cam.project(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); if (close) ctx.closePath(); }
+  }
+
+  dot(p, r, color) {
+    if (this._clipW && this.cam.H) { const H = this.cam.H; if (H[2][0] * p[0] + H[2][1] * p[1] + H[2][2] <= 0.03) return; }
+    return super.dot(p, r, color);
+  }
+
+  /** 机位 → 3x4 投影矩阵（与 camH 同约定，带高度，用于画立体小人） */
+  camP(p) {
+    const [cx, cy, cz, tx, ty, f, roll] = p, W = this.srcW, Hh = this.srcH;
+    const C = [cx, cy, cz], T = [tx, ty, 0];
+    const sub = (a, b) => a.map((v, i) => v - b[i]), nrm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const fwd = nrm(sub(T, C)); const right = nrm(cross([0, 0, 1], fwd)); const down = cross(right, fwd);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const r_ = right.map((v, i) => cr * v + sr * down[i]), d_ = right.map((v, i) => -sr * v + cr * down[i]);
+    const R = [r_, d_, fwd];
+    const t = R.map((row) => -(row[0] * C[0] + row[1] * C[1] + row[2] * C[2]));
+    const K = [[f, 0, W / 2], [0, f, Hh / 2], [0, 0, 1]];
+    return K.map((row) => [0, 1, 2, 3].map((j) => row[0] * (j < 3 ? R[0][j] : t[0]) + row[1] * (j < 3 ? R[1][j] : t[1]) + row[2] * (j < 3 ? R[2][j] : t[2])));
+  }
+
+  /** 战术板机位：照片机位 ⇄ 球面参数（目标点 / 距离 / 俯角 / 方位 / 画面横向米数） */
+  boardSph(P0) {
+    const [cx, cy, cz, tx, ty, f] = P0; const dx = cx - tx, dy = cy - ty, d = Math.hypot(dx, dy, cz);
+    return { x: tx, y: ty, dist: d, elev: Math.asin(cz / d) * 180 / Math.PI, azim: Math.atan2(dy, dx) * 180 / Math.PI, width: this.srcW * d / f };
+  }
+
+  boardCam(seg, lt) {
+    const P0 = seg.camera;
+    if (!seg.path) {   // 旧写法：照片机位 → 正上方
+      const tm = seg.timing, t1 = tm.fadeIn, t2 = t1 + tm.rise, t3 = t2 + tm.hold, top = seg.top;
+      const P1 = [top.x + 0.01, top.y + 0.5, top.h, top.x, top.y, P0[5] * (top.zoom ?? 0.42), 0];
+      let k = 0;
+      if (lt > t1 && lt <= t2) k = ease.inOut((lt - t1) / tm.rise); else if (lt > t2 && lt <= t3) k = 1; else if (lt > t3) k = 1 - ease.inOut(Math.min(1, (lt - t3) / tm.back));
+      return P0.map((v, i) => lerp(v, P1[i], k));
+    }
+    // 新写法：seg.path = [[t, 'photo' | {x, y, elev, azim(相对照片机位, 度), dist, width}], ...]，关键帧之间缓动
+    const s0 = this.boardSph(P0);
+    const spec = (v) => (v === 'photo' ? s0 : { ...s0, ...v, azim: s0.azim + (v.azim ?? 0) });
+    const K = seg.path; let a = K[0], b = K[K.length - 1];
+    for (let i = 0; i < K.length - 1; i++) if (lt >= K[i][0] && lt <= K[i + 1][0]) { a = K[i]; b = K[i + 1]; break; }
+    if (lt <= K[0][0]) b = a; if (lt >= K[K.length - 1][0]) a = b;
+    const u = a === b ? 0 : ease.inOut((lt - a[0]) / (b[0] - a[0]));
+    const A = spec(a[1]), B = spec(b[1]);
+    const m = {}; for (const k of ['x', 'y', 'elev', 'azim', 'width']) m[k] = lerp(A[k], B[k], u);
+    m.dist = Math.exp(lerp(Math.log(A.dist), Math.log(B.dist), u));
+    const e = m.elev * Math.PI / 180, az = m.azim * Math.PI / 180;
+    const roll = (a[1] === 'photo' ? P0[6] : 0) * (1 - u) + (b[1] === 'photo' ? P0[6] : 0) * u;
+    return [m.x + m.dist * Math.cos(e) * Math.cos(az), m.y + m.dist * Math.cos(e) * Math.sin(az), m.dist * Math.sin(e), m.x, m.y, this.srcW * m.dist / m.width, roll];
+  }
+
+  /** 立牌小人（参考视频样式）：永远正对镜头的扁平人形——圆头、梯形躯干、细直手臂、直腿，左亮右暗两色 */
+  drawPictogram(pl, P3, grow) {
+    const { ctx, cam, U } = this;
+    const col = pl.color || (pl.team === 'home' ? [212, 255, 58] : [255, 82, 71]);
+    const sh = (k) => `rgb(${col.map((v) => Math.round(Math.min(255, v * k))).join(',')})`;
+    const S = pl.scale ?? 1.25, Hm = 1.85 * S;
+    const p3 = (x, y, z) => { const q = P3.map((r) => r[0] * x + r[1] * y + r[2] * z + r[3]); return cam.toScreen(q[0] / q[2], q[1] / q[2]); };
+    const [fx, fy] = p3(pl.p[0], pl.p[1], 0);
+    const [hx, hy] = p3(pl.p[0], pl.p[1], Hm);
+    const [, , kk] = cam.project(pl.p[0], pl.p[1]);           // 每米像素（水平）
+    // 高度：真实投影，俯视时不低于 0.6 倍（立牌不被压扁）
+    const h = Math.max(Math.hypot(hx - fx, hy - fy), 0.6 * kk * Hm) * grow;
+    if (h < 4) return;
+    const st = (pl.stride ?? 0) * 0.4 * h;                     // 跨步：两腿分开
+    ctx.save(); ctx.translate(fx, fy);
+    const rect = (x0, y0, x1, y1, c) => { ctx.fillStyle = c; ctx.fillRect(x0, -y1, x1 - x0, y1 - y0); };
+    const quad = (pts, c) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, -y) : ctx.moveTo(x, -y))); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); };
+    // 影子
+    ctx.save(); ctx.filter = `blur(${2 * U}px)`; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.ellipse(h * 0.05, 0, h * 0.16, h * 0.045, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    // 腿（深一档）
+    const lw = h * 0.085, hip = h * 0.5;
+    quad([[-lw * 1.05 - st * 0.5, 0], [-lw * 0.05 - st * 0.5, 0], [-h * 0.012, hip], [-lw * 1.1, hip]], sh(0.62));
+    quad([[lw * 0.05 + st * 0.5, 0], [lw * 1.05 + st * 0.5, 0], [lw * 1.1, hip], [h * 0.012, hip]], sh(0.52));
+    // 手臂（细直条）
+    const aw = h * 0.045;
+    quad([[-h * 0.165, h * 0.79], [-h * 0.165 + aw, h * 0.79], [-h * 0.185 + aw, h * 0.44], [-h * 0.185, h * 0.44]], sh(0.78));
+    quad([[h * 0.165 - aw, h * 0.79], [h * 0.165, h * 0.79], [h * 0.185, h * 0.44], [h * 0.185 - aw, h * 0.44]], sh(0.66));
+    // 躯干：上宽下窄梯形，左亮右暗
+    quad([[-h * 0.15, h * 0.81], [0, h * 0.81], [0, h * 0.49], [-h * 0.11, h * 0.49]], sh(1.0));
+    quad([[0, h * 0.81], [h * 0.15, h * 0.81], [h * 0.11, h * 0.49], [0, h * 0.49]], sh(0.8));
+    // 头：圆，左亮右暗
+    const hr = h * 0.075, hcy = -h * 0.905;
+    ctx.beginPath(); ctx.arc(0, hcy, hr, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); ctx.fillStyle = sh(1.05); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, hcy, hr, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fillStyle = sh(0.82); ctx.fill();
+    ctx.restore();
+    // 头顶小标签
+    if (pl.tag && grow > 0.95) {
+      const tx = fx, ty = fy - h - 10 * U;
+      ctx.save(); ctx.font = `800 ${22 * U}px 'Noto Sans SC', sans-serif`; const tw = ctx.measureText(pl.tag).width + 16 * U, th = 30 * U;
+      ctx.fillStyle = sh(1); ctx.beginPath(); ctx.roundRect(tx - tw / 2, ty - th, tw, th, 4 * U); ctx.fill();
+      ctx.fillStyle = '#0b0f10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pl.tag, tx, ty - th / 2 + U);
+      ctx.restore();
+    }
+  }
+
+  /** 立体小人（低多边形人形，单色：主角方荧光绿 / 对手红） */
+  drawMannequin(pl, P3, grow) {
+    const { ctx, cam, U } = this;
+    const col = pl.color || (pl.team === 'home' ? [212, 255, 58] : [255, 82, 71]);
+    const sh = (k) => `rgb(${col.map((v) => Math.round(Math.min(255, v * k))).join(',')})`;
+    const f0 = pl.face || [-1, 0]; const fl = Math.hypot(...f0) || 1; const f = [f0[0] / fl, f0[1] / fl], l = [-f[1], f[0]];
+    const S = (pl.scale ?? 1.25), gz = grow;
+    const pr = (af, al, z) => {
+      const X = pl.p[0] + S * (af * f[0] + al * l[0]), Y = pl.p[1] + S * (af * f[1] + al * l[1]), Z = S * z * gz;
+      const q = P3.map((r) => r[0] * X + r[1] * Y + r[2] * Z + r[3]);
+      return cam.toScreen(q[0] / q[2], q[1] / q[2]);
+    };
+    const poly = (pts, fill, stroke) => {
+      ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2 * U; ctx.stroke(); }
+    };
+    const ell = (af, al, z, rx, ry, n = 18) => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2; return pr(af + ry * Math.sin(t), al + rx * Math.cos(t), z); });
+    const limb = (a, b, w, c) => {
+      const A = pr(...a), B = pr(...b), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+      const M0 = pr(m[0], m[1] - 0.5, m[2]), M1 = pr(m[0], m[1] + 0.5, m[2]);
+      ctx.strokeStyle = c; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5 * U, w * Math.hypot(M1[0] - M0[0], M1[1] - M0[1]));
+      ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke();
+    };
+    const st = pl.stride ?? 0.12;
+    ctx.save();
+    // 影子
+    ctx.save(); ctx.filter = `blur(${3 * U}px)`; poly(ell(0.25, 0.2, 0, 0.42, 0.34, 20), 'rgba(0,0,0,0.55)'); ctx.restore();
+    // 腿
+    for (const sd of [1, -1]) limb([st * sd, 0.11 * sd, 0.03], [0, 0.1 * sd, 0.85], 0.15, sh(0.62));
+    // 躯干：上下两圈椭圆取外轮廓，一次填满（实心，不分层），上亮下暗
+    const hull = (pts) => {
+      const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lo = [], up = [];
+      for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+      for (const p of P.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+      return lo.slice(0, -1).concat(up.slice(0, -1));
+    };
+    const hip = pr(0, 0, 0.86), neck = pr(0, 0, 1.46);
+    const tg = ctx.createLinearGradient(hip[0], hip[1], neck[0], neck[1]);
+    tg.addColorStop(0, sh(0.62)); tg.addColorStop(1, sh(1.0));
+    poly(hull([...ell(0, 0, 0.86, 0.19, 0.12, 20), ...ell(0, 0, 1.12, 0.22, 0.13, 20), ...ell(0, 0, 1.46, 0.26, 0.14, 20)]), tg, 'rgba(0,0,0,0.28)');
+    poly(ell(0, 0, 1.46, 0.24, 0.13, 20), sh(1.12));   // 肩部顶面（俯视时看得到）
+    // 手臂
+    for (const sd of [1, -1]) limb([0, 0.27 * sd, 1.4], [-st * sd * 0.8, 0.31 * sd, 0.92], 0.1, sh(0.82));
+    // 头：实心球
+    const hc = pr(0, 0, 1.7), he = pr(0, 0.13, 1.7), hv = pr(0, 0, 1.83);
+    const hr = Math.max(Math.hypot(he[0] - hc[0], he[1] - hc[1]), Math.hypot(hv[0] - hc[0], hv[1] - hc[1]));
+    limb([0, 0, 1.46], [0, 0, 1.6], 0.09, sh(0.7));
+    const hg = ctx.createRadialGradient(hc[0] - hr * 0.3, hc[1] - hr * 0.4, hr * 0.1, hc[0], hc[1], hr);
+    hg.addColorStop(0, sh(1.2)); hg.addColorStop(1, sh(0.85));
+    ctx.beginPath(); ctx.arc(hc[0], hc[1], hr, 0, Math.PI * 2); ctx.fillStyle = hg; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.2 * U; ctx.stroke();
+    ctx.restore();
+    // 头顶小标签
+    if (pl.tag && gz > 0.95) {
+      const [tx, ty] = pr(0, 0, 2.25);
+      ctx.save(); ctx.font = `800 ${22 * U}px 'Noto Sans SC', sans-serif`; const tw = ctx.measureText(pl.tag).width + 16 * U, th = 30 * U;
+      ctx.fillStyle = sh(1); ctx.beginPath(); ctx.roundRect(tx - tw / 2, ty - th, tw, th, 4 * U); ctx.fill();
+      ctx.fillStyle = '#0b0f10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pl.tag, tx, ty - th / 2 + U);
+      ctx.restore();
+    }
   }
 
   drawBoardSeg(seg, lt) {
     const { ctx, cam, U } = this; const W = this.canvas.width, Hc = this.canvas.height;
-    const tm = seg.timing, t1 = tm.fadeIn, t2 = t1 + tm.rise, t3 = t2 + tm.hold, t4 = t3 + tm.back;
-    const P0 = seg.camera, top = seg.top;
-    const P1 = [top.x + 0.01, top.y + 0.5, top.h, top.x, top.y, P0[5] * (top.zoom ?? 0.42), 0];
-    let k = 0;
-    if (lt > t1 && lt <= t2) k = ease.inOut((lt - t1) / tm.rise); else if (lt > t2 && lt <= t3) k = 1; else if (lt > t3) k = 1 - ease.inOut(Math.min(1, (lt - t3) / tm.back));
-    const P = P0.map((v, i) => lerp(v, P1[i], k));
-    const H = this.camH(P);
+    const tm = seg.timing, t1 = tm.fadeIn, tB = seg.dur - tm.back;
+    const P0 = seg.camera;
+    const P = this.boardCam(seg, lt);
+    const H = this.camH(P), P3 = this.camP(P);
     const view = seg.view ? frames(seg.view, lt) : [this.srcW / 2, this.srcH / 2, 1];
     cam.set(H, this.srcW, view, this.srcH);
     // 照片层：开头淡出、结尾淡回
-    const img = this.loader.get(seg.image);
-    const photoA = lt < t1 ? 1 - ease.inOut(lt / t1) : (lt > t3 + tm.back * 0.55 ? ease.inOut(Math.min(1, (lt - t3 - tm.back * 0.55) / (tm.back * 0.45))) : 0);
+    const img = this.loader.get(this.hdKey(seg.image));
+    const photoA = lt < t1 ? 1 - ease.inOut(lt / t1) : (lt > tB + tm.back * 0.55 ? ease.inOut(Math.min(1, (lt - tB - tm.back * 0.55) / (tm.back * 0.45))) : 0);
     ctx.fillStyle = '#0a0e0f'; ctx.fillRect(0, 0, W, Hc);
+    this._clipW = true;
     this.drawPitch();
-    // 球员圆点
     const pa = 1 - photoA;
-    ctx.save(); ctx.globalAlpha = pa;
-    for (const pl of seg.players) {
-      const [sx, sy, kk] = cam.project(pl.p[0], pl.p[1]);
-      const r = Math.max(9 * U, Math.min(26 * U, 0.85 * kk));
-      const col = pl.team === 'home' ? '#d4ff3a' : '#ff5247';
-      ctx.shadowColor = col; ctx.shadowBlur = 12 * U; ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-      if (pl.num != null && r > 11 * U) { ctx.fillStyle = '#0b0f10'; ctx.font = `800 ${Math.round(r * 1.0)}px 'Noto Sans SC', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(pl.num), sx, sy + 1); }
+    const itemA = pa * (lt > tB ? 1 - Math.min(1, (lt - tB) / (tm.back * 0.5)) : 1);
+    const mann = seg.style !== 'dots';
+    // 重点球员脚下柔光（地面）
+    if (mann) {
+      ctx.save(); ctx.globalAlpha = pa;
+      for (const pl of seg.players) {
+        if (!pl.hl || lt < (pl.hlAt ?? 0)) continue;
+        const k = Math.min(1, (lt - (pl.hlAt ?? 0)) / 0.35);
+        const [sx, sy, kk] = cam.project(pl.p[0], pl.p[1]);
+        const col = pl.team === 'home' ? '212,255,58' : '255,82,71';
+        const R = kk * 1.9 * k;
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(1, R));
+        g.addColorStop(0, `rgba(${col},0.55)`); g.addColorStop(0.55, `rgba(${col},0.18)`); g.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = g; ctx.save(); ctx.translate(sx, sy); ctx.scale(1, 0.55 + 0.45 * Math.min(1, P[2] / Math.hypot(P[0] - P[3], P[1] - P[4], P[2]) * 1.2)); ctx.beginPath(); ctx.arc(0, 0, Math.max(1, R), 0, Math.PI * 2); ctx.restore(); ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha = pa * (lt > t3 ? 1 - Math.min(1, (lt - t3) / (tm.back * 0.5)) : 1);
+    // 地面图元（区域、路线、光圈）
+    ctx.save(); ctx.globalAlpha = itemA;
     this.curTrack = null; this.live = {};
     this._inOcclude = true;   // 战术板背景不是草地，不做球员遮挡
-    this.drawItems(seg, lt, 'under'); this.drawItems(seg, lt, 'over');
+    this.drawItems(seg, lt, 'under');
+    ctx.restore();
+    // 球员：立体小人（远的先画）或圆点
+    ctx.save(); ctx.globalAlpha = pa;
+    const grow = lt < t1 ? 0.35 + 0.65 * ease.out(lt / t1) : 1;
+    const C = P.slice(0, 3);
+    const pls = [...seg.players].sort((a, b) => Math.hypot(b.p[0] - C[0], b.p[1] - C[1]) - Math.hypot(a.p[0] - C[0], a.p[1] - C[1]));
+    for (const pl of pls) {
+      if (mann) {
+        const fig = (seg.figure ?? 'pictogram') === 'solid' ? this.drawMannequin.bind(this) : this.drawPictogram.bind(this);
+        for (const g of (!pl.ghostAt || lt >= pl.ghostAt) ? (pl.ghost || []) : []) { ctx.save(); ctx.globalAlpha *= 0.3; fig({ ...pl, p: g, tag: null }, P3, grow); ctx.restore(); }
+        fig(pl, P3, grow);
+      } else {
+        const [sx, sy, kk] = cam.project(pl.p[0], pl.p[1]);
+        const r = Math.max(9 * U, Math.min(26 * U, 0.85 * kk));
+        const col = pl.team === 'home' ? '#d4ff3a' : '#ff5247';
+        ctx.shadowColor = col; ctx.shadowBlur = 12 * U; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        if (pl.num != null && r > 11 * U) { ctx.fillStyle = '#0b0f10'; ctx.font = `800 ${Math.round(r * 1.0)}px 'Noto Sans SC', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(pl.num), sx, sy + 1); }
+      }
+    }
+    if (seg.ball) {
+      const q = P3.map((r) => r[0] * seg.ball[0] + r[1] * seg.ball[1] + r[2] * 0.14 + r[3]); const [bx, by] = cam.toScreen(q[0] / q[2], q[1] / q[2]);
+      const [, , kk] = cam.project(seg.ball[0], seg.ball[1]);
+      ctx.fillStyle = '#f4f7f5'; ctx.beginPath(); ctx.arc(bx, by, Math.max(3 * U, kk * 0.16), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // 标签等上层图元
+    ctx.save(); ctx.globalAlpha = itemA;
+    this.drawItems(seg, lt, 'over');
     this._inOcclude = false;
+    this._clipW = false;
     ctx.restore();
     if (img && photoA > 0.001) {
       ctx.save(); ctx.globalAlpha = photoA;
@@ -324,17 +551,20 @@ export class EditBoard extends FootageBoard {
     }
   }
 
+  /** 定格 / 战术板照片：有 AI 还原版（script.hd，hd_import.py 生成）就换用 frames_hd/ */
+  hdKey(k) { return k && (this.fs.hd || []).includes(k) ? k.replace(/^frames\//, 'frames_hd/') : k; }
+
   /** 某个时刻需要的图片 key（渲染前先加载） */
   needs(t) {
     const si = this.segAt(t), seg = this.fs.segments[si];
     // 揭开式转场需要上一镜头的最后一帧
     if (seg.wipe && si > 0 && t - seg.start <= (seg.wipeDur ?? 0.55)) {
       const pv = this.fs.segments[si - 1], tt = seg.start - 1 / 60;
-      const k = pv.type === 'freeze' ? pv.image : this.frameKey(this.srcTime(pv, tt - pv.start), pv);
-      const cur = seg.type === 'freeze' ? seg.image : this.frameKey(this.srcTime(seg, t - seg.start), seg);
+      const k = pv.type === 'freeze' ? this.hdKey(pv.image) : this.frameKey(this.srcTime(pv, tt - pv.start), pv);
+      const cur = seg.type === 'freeze' ? this.hdKey(seg.image) : this.frameKey(this.srcTime(seg, t - seg.start), seg);
       return [k, cur];
     }
-    if (seg.type === 'freeze' || seg.type === 'board') return [seg.image];
+    if (seg.type === 'freeze' || seg.type === 'board') return [this.hdKey(seg.image)];
     return [this.frameKey(this.srcTime(seg, t - seg.start), seg)];
   }
 
@@ -532,7 +762,7 @@ export class EditBoard extends FootageBoard {
       }
     }
     // 定格图来自 loader；尺寸为原片尺寸
-    this.images[seg.image] = this.loader.get(seg.image);
+    this.images[seg.image] = this.loader.get(this.hdKey(seg.image));
     seg.calibW = this.srcW;
     const save = this.cam.set.bind(this.cam);
     const srcH = this.srcH;

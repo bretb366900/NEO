@@ -97,5 +97,5 @@ node scripts/render.mjs <项目>                                  # 出片 out.m
 - 定格图 / 原片按“铺满画布”裁切（16:9 → 4:3 会裁两边），取景 `view = [中心x, 中心y, 缩放]` 用原图像素，标签要留在画内（`draw_label` 会自动收回，但取景本身要把要讲的球员框进来）。
 - 顶栏会盖住原片记分牌和台标，不需要另外去水印；若素材有其他水印，用 `cv2.inpaint` 处理帧。
 - `track` 数据只覆盖跟踪过的时间段，超出后图元自动不画；慢放插帧要覆盖到球进网。
-- 网络受限时下载不了模型：AI 超分可从 PyPI 的 `realesrgan-ncnn-py` 安装包里取模型文件、用 `ncnn` 在 CPU 跑（输入必须用 `ncnn.Mat.from_pixels`，否则输出是乱码）。1080p 原片推近 ≤1.2 倍时不需要超分。
+- 定格 AI 还原：按 references/style-guide.md「定格画面 AI 还原」走 `hd_export.mjs` → 用户在 ChatGPT 处理 → `hd_import.py` 对齐替换。本机 Real-ESRGAN（CPU，每张约 6 分钟）效果有限，只作备用。
 - 容器会被回收：成片和代码要发给用户或推到 GitHub；比赛素材有版权，不要提交到仓库。
