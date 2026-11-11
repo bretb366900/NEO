@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Motion Edit</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    html, body { margin: 0; background: #07090a; }
+    canvas { display: block; width: 100%; max-width: 960px; height: auto; margin: 0 auto; }
+    body.capture canvas { max-width: none; }
+  </style>
+</head>
+<body>
+  <canvas id="c" width="1440" height="1080"></canvas>
+  <script type="module">
+    import { EditBoard } from './lib/edit.js';
+    import { buildScript } from './edit-script.js';
+    const params = new URLSearchParams(location.search);
+    if (params.has('capture')) document.body.classList.add('capture');
+    const [w, h] = (params.get('size') || '1440x1080').split('x').map(Number);
+    const canvas = document.getElementById('c'); canvas.width = w; canvas.height = h;
+    const D = await fetch('data.json').then((r) => r.json());
+    const script = buildScript(D);
+    if (D.hd && !script.hd) script.hd = D.hd;   // AI 还原后的定格图（hd_import.py 写入）
+    const cache = new Map();
+    const loader = {
+      get: (k) => cache.get(k) || null,
+      async load(k) {
+        if (cache.has(k)) return;
+        const img = new Image(); img.src = k; await img.decode();
+        cache.set(k, img);
+        if (cache.size > 40) cache.delete(cache.keys().next().value);
+      },
+    };
+    // 预加载标注里用到的中文字形（网络字体按字分片）
+    const text = script.segments.flatMap((s) => (s.items || []).filter((i) => i.text).map((i) => i.text)).join('')
+      + '定格比赛原片慢放' + (script.brand?.name || '') + (script.brand?.tag || '');
+    await Promise.all(['700', '800', '900'].map((wt) => document.fonts.load(`${wt} 40px "Noto Sans SC"`, text).catch(() => {})));
+    await document.fonts.ready;
+    const board = new EditBoard(canvas, script, loader);
+    board.script.brand = script.brand;
+    window.neo = {
+      duration: board.duration,
+      async renderAt(t) { await Promise.all(board.needs(t).map((k) => loader.load(k))); board.render(t); },
+      sfx: () => board.sfxEvents(),
+      ready: true,
+    };
+    if (!params.has('capture')) {
+      let t = 0;
+      const loop = async () => { await window.neo.renderAt(t); t = (t + 1 / 30) % board.duration; requestAnimationFrame(loop); };
+      loop();
+    }
+  </script>
+</body>
+</html>

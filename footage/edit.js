@@ -5,7 +5,7 @@
  * - 定格段沿用 FootageBoard 的定格逻辑（推拉、闪白、聚光、图元）。
  */
 import { FootageBoard, frames, lerp, prog } from './footage.js';
-import { ease } from '../src/engine.js';
+import { ease, THEME } from '../src/engine.js';
 
 const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
@@ -370,7 +370,7 @@ export class EditBoard extends FootageBoard {
     const { ctx, cam, U } = this;
     const col = pl.color || (pl.team === 'home' ? [212, 255, 58] : [255, 82, 71]);
     const sh = (k) => `rgb(${col.map((v) => Math.round(Math.min(255, v * k))).join(',')})`;
-    const S = pl.scale ?? 1.25, Hm = 1.85 * S;
+    const S = pl.scale ?? this._figScale ?? 1.25, Hm = 1.85 * S;
     const p3 = (x, y, z) => { const q = P3.map((r) => r[0] * x + r[1] * y + r[2] * z + r[3]); return cam.toScreen(q[0] / q[2], q[1] / q[2]); };
     const [fx, fy] = p3(pl.p[0], pl.p[1], 0);
     const [hx, hy] = p3(pl.p[0], pl.p[1], Hm);
@@ -474,6 +474,28 @@ export class EditBoard extends FootageBoard {
     }
   }
 
+  /** 战术板动起来：球员 / 球按 move 关键帧 [[板内秒, x, y], ...] 移动（缓动），朝向跟着跑动方向，跑的时候迈步 */
+  boardPos(keys, lt) {
+    if (lt <= keys[0][0]) return [keys[0][1], keys[0][2], 0, 0];
+    for (let j = 0; j < keys.length - 1; j++) {
+      const a = keys[j], b = keys[j + 1];
+      if (lt <= b[0]) { const u = ease.inOut((lt - a[0]) / (b[0] - a[0])); return [lerp(a[1], b[1], u), lerp(a[2], b[2], u), b[1] - a[1], b[2] - a[2]]; }
+    }
+    const e = keys[keys.length - 1]; return [e[1], e[2], 0, 0];
+  }
+
+  boardPlayers(seg, lt) {
+    return seg.players.map((pl) => {
+      if (!pl.move) return pl;
+      const [x, y, vx, vy] = this.boardPos(pl.move, lt), moving = Math.hypot(vx, vy) > 0.05;
+      const past = [];   // 走过的路线（画虚线轨迹）；关键帧第 4 项写 'reset' 表示从这里重新开始画（回放 / 第二种假设）
+      let t0 = pl.move[0][0]; for (const k of pl.move) if (k[3] === 'reset' && k[0] <= lt) t0 = k[0];
+      for (let t = t0; t < lt; t += 0.05) { const q = this.boardPos(pl.move, t); past.push([q[0], q[1]]); }
+      past.push([x, y]);
+      return { ...pl, p: [x, y], face: moving ? [vx, vy] : pl.face, stride: moving ? 0.5 * Math.abs(Math.sin(lt * 9)) + 0.15 : (pl.stride ?? 0), _past: past };
+    });
+  }
+
   drawBoardSeg(seg, lt) {
     const { ctx, cam, U } = this; const W = this.canvas.width, Hc = this.canvas.height;
     const tm = seg.timing, t1 = tm.fadeIn, tB = seg.dur - tm.back;
@@ -491,10 +513,13 @@ export class EditBoard extends FootageBoard {
     const pa = 1 - photoA;
     const itemA = pa * (lt > tB ? 1 - Math.min(1, (lt - tB) / (tm.back * 0.5)) : 1);
     const mann = seg.style !== 'dots';
+    const players = this.boardPlayers(seg, lt);
+    const ballP = seg.ballMove ? this.boardPos(seg.ballMove, lt).slice(0, 2) : seg.ball;
+    this._figScale = seg.figScale;
     // 重点球员脚下柔光（地面）
     if (mann) {
       ctx.save(); ctx.globalAlpha = pa;
-      for (const pl of seg.players) {
+      for (const pl of players) {
         if (!pl.hl || lt < (pl.hlAt ?? 0)) continue;
         const k = Math.min(1, (lt - (pl.hlAt ?? 0)) / 0.35);
         const [sx, sy, kk] = cam.project(pl.p[0], pl.p[1]);
@@ -509,14 +534,25 @@ export class EditBoard extends FootageBoard {
     // 地面图元（区域、路线、光圈）
     ctx.save(); ctx.globalAlpha = itemA;
     this.curTrack = null; this.live = {};
+    for (const pl of players) if (pl.id) this.live[pl.id] = pl.p;   // 图元可以写球员 id，跟着小人走
+    if (ballP) this.live.ball = ballP;
     this._inOcclude = true;   // 战术板背景不是草地，不做球员遮挡
+    for (const pl of players) {   // 跑动轨迹：身后拖出虚线
+      if (!pl._past || pl._past.length < 2 || pl.trail === false) continue;
+      ctx.save(); ctx.strokeStyle = pl.team === 'home' ? '#d4ff3a' : '#ff5247'; ctx.lineWidth = 2.4 * U; ctx.setLineDash([9 * U, 7 * U]);
+      ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 8 * U; this.path(pl._past); ctx.stroke(); ctx.restore();
+    }
+    if (seg.ballMove) {   // 球的路线
+      const bp = []; for (let t = seg.ballMove[0][0]; t < lt; t += 0.05) bp.push(this.boardPos(seg.ballMove, t).slice(0, 2)); bp.push(ballP);
+      if (bp.length > 1) { ctx.save(); ctx.strokeStyle = 'rgba(244,247,245,0.75)'; ctx.lineWidth = 1.8 * U; this.path(bp); ctx.stroke(); ctx.restore(); }
+    }
     this.drawItems(seg, lt, 'under');
     ctx.restore();
     // 球员：立体小人（远的先画）或圆点
     ctx.save(); ctx.globalAlpha = pa;
     const grow = lt < t1 ? 0.35 + 0.65 * ease.out(lt / t1) : 1;
     const C = P.slice(0, 3);
-    const pls = [...seg.players].sort((a, b) => Math.hypot(b.p[0] - C[0], b.p[1] - C[1]) - Math.hypot(a.p[0] - C[0], a.p[1] - C[1]));
+    const pls = [...players].sort((a, b) => Math.hypot(b.p[0] - C[0], b.p[1] - C[1]) - Math.hypot(a.p[0] - C[0], a.p[1] - C[1]));
     for (const pl of pls) {
       if (mann) {
         const fig = (seg.figure ?? 'pictogram') === 'solid' ? this.drawMannequin.bind(this) : this.drawPictogram.bind(this);
@@ -531,9 +567,9 @@ export class EditBoard extends FootageBoard {
         if (pl.num != null && r > 11 * U) { ctx.fillStyle = '#0b0f10'; ctx.font = `800 ${Math.round(r * 1.0)}px 'Noto Sans SC', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(pl.num), sx, sy + 1); }
       }
     }
-    if (seg.ball) {
-      const q = P3.map((r) => r[0] * seg.ball[0] + r[1] * seg.ball[1] + r[2] * 0.14 + r[3]); const [bx, by] = cam.toScreen(q[0] / q[2], q[1] / q[2]);
-      const [, , kk] = cam.project(seg.ball[0], seg.ball[1]);
+    if (ballP) {
+      const q = P3.map((r) => r[0] * ballP[0] + r[1] * ballP[1] + r[2] * 0.14 + r[3]); const [bx, by] = cam.toScreen(q[0] / q[2], q[1] / q[2]);
+      const [, , kk] = cam.project(ballP[0], ballP[1]);
       ctx.fillStyle = '#f4f7f5'; ctx.beginPath(); ctx.arc(bx, by, Math.max(3 * U, kk * 0.16), 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
@@ -548,6 +584,17 @@ export class EditBoard extends FootageBoard {
       const camPhoto = this.camH(P0); cam.set(camPhoto, this.srcW, view, this.srcH);
       const [dx, dy] = cam.toScreen(0, 0); ctx.drawImage(img, dx, dy, this.srcW * cam.s, this.srcH * cam.s);
       ctx.restore();
+    }
+    // 镜头内切换（参考视频）：画面原地压暗，场地线沿真实白线亮起（荧光描边），球员原地变成小人；退出时反过来
+    if (seg.inShot) {
+      const tin = Math.min(1, lt / (t1 * 1.6)), tout = lt > tB ? Math.min(1, (lt - tB) / tm.back) : 0;
+      const g = lt < t1 * 1.6 ? Math.sin(Math.PI * tin) : (lt > tB ? Math.sin(Math.PI * tout) : 0);
+      if (g > 0.01) {
+        const f0 = ctx.fill, l0 = THEME.line;
+        cam.set(H, this.srcW, view, this.srcH); ctx.save(); ctx.fill = () => {}; THEME.line = '#d4ff3a';
+        ctx.globalAlpha = g; ctx.shadowColor = '#d4ff3a'; ctx.shadowBlur = 18 * U;
+        try { this.drawPitch(); this.drawPitch(); } finally { ctx.fill = f0; THEME.line = l0; ctx.restore(); }
+      }
     }
   }
 
@@ -847,6 +894,12 @@ export class EditBoard extends FootageBoard {
     if (!it.thin) return super.draw_pass(it, p, et);
     const u = this.U; this.U = u * 0.5;
     try { super.draw_pass(it, p, et); } finally { this.U = u; }
+  }
+
+  /** 区域：点位也支持像素关键帧 / 跟踪 id（慢镜头里的虚线空间框、球门发光） */
+  draw_zone(it, p, et) {
+    const pts = it.points.map((q) => this.resolve(q));
+    return super.draw_zone({ ...it, points: pts }, p, et);
   }
 
   /** 距离标尺：两点之间的双向箭头 + 数字 */

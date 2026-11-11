@@ -1,0 +1,11 @@
+{"look":[40,-5],"ignore":[[0,0,1920,125],[1640,0,1920,140]],"constraints":[
+ {"kind":"point","pitch":[36,-20.16],"img":[912,296]},
+ {"kind":"point","pitch":[52.5,-34],"img":[1380,130]},
+ {"kind":"point","pitch":[47,-9.16],"img":[1706,360]},
+ {"kind":"point","pitch":[41.5,0],"img":[1674,496]},
+ {"name":"box front","kind":"line_x","value":36,"axis":"x","guide":[[[930,305],[1900,775],30]]},
+ {"name":"box side","kind":"line_y","value":-20.16,"guide":[[[930,295],[1670,240],24]]},
+ {"name":"touchline","kind":"line_y","value":-34,"guide":[[[20,214],[1360,132],24]]},
+ {"name":"goal line","kind":"line_x","value":52.5,"axis":"x","guide":[[[1395,135],[1910,315],20]]},
+ {"name":"arc","kind":"circle","center":[41.5,0],"r":9.15,"guide":[[[1110,470],[1240,580],12],[[1240,580],[1560,632],18]]}
+]}
