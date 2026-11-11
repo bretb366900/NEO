@@ -1,0 +1,953 @@
+<title>战术慢镜标注台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<style>
+/* Layout: editing-suite grid — tool rail | stage | inspector, timeline docked below. Dark single theme by choice (video work). */
+:root{
+  --bg:#0c1210; --panel:#131b18; --panel2:#18221e; --line:#25332d; --line2:#33443c;
+  --fg:#e6eee9; --muted:#8b9b93; --dim:#5d6d65;
+  --accent:#ffe14d; --accent-ink:#1a1600; --danger:#ff5a4a;
+  --f-ui:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --f-disp:"Barlow Condensed","Noto Sans SC",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:13px;overflow:hidden}
+*{box-sizing:border-box}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr auto;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+/* header */
+.top{display:flex;align-items:center;gap:10px;padding:8px max(16px,env(safe-area-inset-left,0px)) 8px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:auto;min-width:0}
+.brand b{font-family:var(--f-disp);font-weight:800;font-size:20px;letter-spacing:.02em}
+.brand b i{font-style:normal;color:var(--accent)}
+.brand span{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:var(--panel2);font-size:12.5px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.btn.ghost{background:transparent}
+.btn.sm{height:26px;padding:0 9px;font-size:12px}
+.btn.danger{color:var(--danger)}
+.btn:disabled{opacity:.45;cursor:default}
+/* main */
+.main{display:grid;grid-template-columns:62px minmax(0,1fr) 312px;min-height:0}
+.rail{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow-y:auto}
+.tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;border-radius:7px;border:1px solid transparent;background:none;color:var(--muted);font-size:10.5px;line-height:1.1}
+.tool svg{width:22px;height:22px}
+.tool:hover{color:var(--fg);background:var(--panel2)}
+.tool.on{color:var(--accent);background:var(--panel2);border-color:var(--line2)}
+.tool kbd{font-family:var(--f-mono);font-size:9px;color:var(--dim)}
+.rail hr{border:0;border-top:1px solid var(--line);margin:6px 4px;width:calc(100% - 8px)}
+.stage{position:relative;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;background:
+  radial-gradient(circle at 50% 40%,#16201c 0,#0a0f0d 70%);overflow:hidden}
+#cv{display:block;max-width:100%;max-height:100%;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.5);touch-action:none;background:#000}
+.hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(12,18,16,.88);border:1px solid var(--line2);padding:6px 12px;border-radius:999px;font-size:12px;color:var(--fg);pointer-events:none;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.hint b{color:var(--accent);font-weight:600}
+.drop{position:absolute;inset:12px;border:2px dashed var(--accent);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(12,18,16,.75)}
+/* inspector */
+.insp{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:10px 0 9px;color:var(--muted);border-bottom:2px solid transparent;font-weight:500}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--accent)}
+.pane{flex:1;overflow-y:auto;padding:14px 14px 24px;display:flex;flex-direction:column;gap:16px}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec h4{margin:0;font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:500;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row>label{color:var(--muted);font-size:12px;min-width:56px}
+.field{height:28px;border-radius:6px;border:1px solid var(--line2);background:var(--bg);padding:0 8px;min-width:0}
+.field.grow{flex:1}
+input[type=number].field{width:72px;font-family:var(--f-mono);font-size:12px}
+input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+input[type=color]{width:34px;height:28px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);padding:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--bg);font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--accent);color:var(--accent)}
+.chip .dot{width:10px;height:10px;border-radius:50%}
+.note{color:var(--muted);font-size:12px;line-height:1.6}
+.note b{color:var(--fg);font-weight:500}
+.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:22px 1fr;gap:8px;line-height:1.55;color:var(--muted);font-size:12px}
+.steps li::before{counter-increment:s;content:counter(s);width:20px;height:20px;border-radius:50%;background:var(--panel2);border:1px solid var(--line2);color:var(--accent);font-family:var(--f-disp);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12px}
+.steps li b{color:var(--fg);font-weight:500}
+.list{display:flex;flex-direction:column;gap:4px}
+.li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);font-size:12px}
+.li .sw{width:8px;height:8px;border-radius:2px;flex:none}
+.li .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .m{font-family:var(--f-mono);color:var(--muted);font-size:11px}
+.li button{background:none;border:0;color:var(--muted);padding:0 2px}
+.li button:hover{color:var(--danger)}
+.li.click{cursor:pointer}.li.click:hover{border-color:var(--line2)}
+.preset{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.preset button{border:1px solid var(--line2);background:var(--bg);border-radius:8px;padding:8px;text-align:left;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.preset button.on{border-color:var(--accent)}
+.preset .bar{display:flex;height:8px;border-radius:3px;overflow:hidden}
+.preset .bar i{flex:1}
+.kv{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:12px}
+.toggle input{accent-color:var(--accent);width:15px;height:15px}
+/* timeline */
+.tl{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;height:236px;min-height:0}
+.tlbar{display:flex;align-items:center;gap:10px;padding:6px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tc{font-family:var(--f-mono);font-size:13px;letter-spacing:.02em}
+.tc small{color:var(--muted);font-size:11px;margin-left:6px}
+.rate{font-family:var(--f-disp);font-weight:700;font-size:13px;padding:2px 8px;border-radius:4px;background:var(--panel2);border:1px solid var(--line2);color:var(--muted)}
+.rate.slow{color:#7cc4ff;border-color:#2c5a80}
+.rate.freeze{color:var(--accent);border-color:#6d5f1d}
+.tlbody{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;min-height:0}
+.lane{display:grid;grid-template-columns:118px minmax(0,1fr);min-height:24px;border-bottom:1px solid #1b2622}
+.lane .nm{padding:0 10px;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);border-right:1px solid var(--line);overflow:hidden;white-space:nowrap;cursor:pointer}
+.lane .nm .sw{width:8px;height:8px;border-radius:2px;flex:none}
+.lane.sel .nm{color:var(--fg);background:var(--panel2)}
+.lane .tr{position:relative}
+.ruler .tr{height:24px;cursor:ew-resize;background:linear-gradient(var(--panel2),var(--panel))}
+.tick{position:absolute;top:0;height:100%;border-left:1px solid var(--line2);font-family:var(--f-mono);font-size:9.5px;color:var(--dim);padding:3px 0 0 3px;pointer-events:none}
+.tick.minor{height:6px;top:auto;bottom:0;padding:0}
+.pc{position:absolute;top:4px;bottom:4px;border-radius:3px;font-size:10px;display:flex;align-items:center;padding:0 5px;overflow:hidden;white-space:nowrap;font-family:var(--f-disp);font-weight:700;letter-spacing:.03em}
+.pc.slow{background:repeating-linear-gradient(135deg,#173247 0 6px,#1b3a52 6px 12px);color:#8fcbff;border:1px solid #2c5a80}
+.pc.freeze{background:#3a3412;color:var(--accent);border:1px solid #6d5f1d}
+.tbar{position:absolute;top:3px;bottom:3px;border-radius:4px;cursor:grab;min-width:6px;display:flex;align-items:center}
+.tbar .h{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}
+.tbar .h.l{left:-2px}.tbar .h.r{right:-2px}
+.tbar.sel{box-shadow:0 0 0 2px var(--fg)}
+.kfm{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;transform:rotate(45deg);background:var(--fg);border:1px solid #000;pointer-events:none}
+.ph{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--accent);pointer-events:none;z-index:3}
+.ph::before{content:"";position:absolute;top:0;left:-6px;border:5px solid transparent;border-top:7px solid var(--accent)}
+.empty-lane{padding:10px 128px;color:var(--dim);font-size:12px}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.dlg{background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:20px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px}
+.dlg h3{margin:0;font-family:var(--f-disp);font-size:20px;font-weight:700}
+.prog{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);padding:8px 14px;border-radius:8px;z-index:60;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+@media (max-width:900px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100%}
+  .main{grid-template-columns:1fr}
+  .rail{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .rail hr{display:none}
+  .tool{min-width:52px}
+  .stage{height:62vh}
+  .insp{border-left:0;border-top:1px solid var(--line)}
+  .pane{max-height:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>战术<i>慢镜</i>标注台</b><span id="vname">示例场景</span></div>
+    <input type="file" id="fVideo" accept="video/*" hidden>
+    <input type="file" id="fProj" accept=".json,application/json" hidden>
+    <button class="btn" id="bOpen">打开视频</button>
+    <button class="btn ghost" id="bDemo">载入示例</button>
+    <button class="btn ghost" id="bSave">保存工程</button>
+    <button class="btn ghost" id="bLoad">打开工程</button>
+    <select class="field" id="sRes" aria-label="导出分辨率" style="height:30px"><option value="1">原始分辨率</option><option value="hd" selected>1080p 高清</option></select>
+    <button class="btn primary" id="bExport">导出 MP4</button>
+  </header>
+
+  <div class="main">
+    <nav class="rail" id="rail" aria-label="工具"></nav>
+    <section class="stage" id="stage">
+      <canvas id="cv" width="720" height="1280"></canvas>
+      <div class="hint" id="hint"></div>
+      <div class="drop" id="drop" hidden>松开以载入视频</div>
+    </section>
+    <aside class="insp">
+      <div class="tabs" role="tablist">
+        <button data-tab="ann" class="on">标注</button>
+        <button data-tab="rhythm">节奏</button>
+        <button data-tab="style">风格</button>
+      </div>
+      <div class="pane" id="pane"></div>
+    </aside>
+  </div>
+
+  <footer class="tl">
+    <div class="tlbar">
+      <button class="btn sm" id="bPlay" aria-label="播放/暂停">▶ 播放</button>
+      <button class="btn sm ghost" id="bPrev" aria-label="上一帧">◀ 帧</button>
+      <button class="btn sm ghost" id="bNext" aria-label="下一帧">帧 ▶</button>
+      <span class="tc" id="tc">00:00.00</span>
+      <span class="rate" id="rateTag">1.0×</span>
+      <span style="margin-left:auto" class="note">时间轴是成片时间：慢放会拉长，定格会占用时长</span>
+      <label class="toggle"><input type="checkbox" id="cFollow">关键帧跟随</label>
+    </div>
+    <div class="tlbody" id="tlbody"></div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ================= utilities ================= */
+const $=s=>document.querySelector(s);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const c01=v=>clamp(v,0,1);
+const lerp=(a,b,t)=>a+(b-a)*t;
+const eOut=t=>1-Math.pow(1-t,3);
+const eIn=t=>t*t*t;
+const eIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const eBack=t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,'0')+':'+s.toFixed(2).padStart(5,'0')};
+function hexA(hex,a){const h=hex.replace('#','');const n=parseInt(h.length===3?h.split('').map(x=>x+x).join(''):h,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+function mixHex(hex,to,t){const p=x=>{const h=x.replace('#','');const n=parseInt(h,16);return[n>>16&255,n>>8&255,n&255]};const a=p(hex),b=p(to);return `rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],t))).join(',')})`}
+function toast(msg,ms=2200){const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
+
+/* ================= homography ================= */
+function solve(A,b){const n=b.length;const M=A.map((r,i)=>[...r,b[i]]);
+  for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;[M[i],M[p]]=[M[p],M[i]];
+    const d=M[i][i]||1e-12;for(let r=0;r<n;r++){if(r===i)continue;const f=M[r][i]/d;for(let c=i;c<=n;c++)M[r][c]-=f*M[i][c]}}
+  return M.map((r,i)=>r[n]/(r[i]||1e-12))}
+function homog(src,dst){const A=[],B=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];
+  A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  const h=solve(A,B);return[...h,1]}
+function happly(H,p){const w=H[6]*p[0]+H[7]*p[1]+H[8];if(w<=1e-9)return null;return[(H[0]*p[0]+H[1]*p[1]+H[2])/w,(H[3]*p[0]+H[4]*p[1]+H[5])/w]}
+function inv3(m){const[a,b,c,d,e,f,g,h,i]=m;const A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g;const det=a*A+b*B+c*C;
+  return[A/det,-(b*i-c*h)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,-(a*f-c*d)/det,C/det,-(a*h-b*g)/det,(a*e-b*d)/det]}
+
+/* ================= state ================= */
+const PALETTES={
+  yellow:{name:'荧光黄 · 经典',c:{primary:'#ffe14d',danger:'#ff4b3e',neutral:'#ffffff',run:'#3ea8ff'}},
+  cyan:{name:'电光青',c:{primary:'#2ef2dc',danger:'#ff4d6d',neutral:'#ffffff',run:'#ffd23f'}},
+  violet:{name:'霓虹紫',c:{primary:'#c77dff',danger:'#ff6b3d',neutral:'#ffffff',run:'#4df0a9'}},
+  team:{name:'红蓝队色',c:{primary:'#ffd400',danger:'#e4002b',neutral:'#ffffff',run:'#2f7bff'}},
+};
+const ROLES=[['primary','主角'],['danger','对手·问题'],['neutral','结构'],['run','跑位']];
+const TYPE_NAME={callout:'讲解胶囊',spot:'光圈',arrow:'箭头',zone:'区域',cone:'视野扇区',line:'防线'};
+const GROUND_PRESETS=[['box','禁区 40.3×16.5',40.32,16.5],['six','小禁区 18.3×5.5',18.32,5.5],['sq20','方块 20×20',20,20],['half','半场 68×52.5',68,52.5]];
+
+let RS=1; // render scale used while exporting at higher resolution
+const S={P:null,pieces:[],outT:0,playing:false,tool:'select',sel:null,follow:false,tab:'ann',
+  src:{kind:'demo',video:null,url:null},drag:null,draft:null,H:null,Hi:null,dirty:true,lastSeek:-1,busy:false};
+
+function blankProject(w,h,dur){
+  return{version:1,videoName:null,videoW:w,videoH:h,duration:dur,
+    edit:{in:0,out:dur,slows:[],freezes:[]},
+    ground:{preset:'sq20',w:20,d:20,quad:[[w*.25,h*.42],[w*.75,h*.42],[w*.92,h*.72],[w*.08,h*.72]]},
+    style:{preset:'yellow',colors:{...PALETTES.yellow.c},scale:1},
+    items:[]};
+}
+
+/* ================= time model ================= */
+function buildPieces(P){
+  const e=P.edit,a=e.in,b=e.out;const cuts=new Set([a,b]);
+  e.slows.forEach(s=>{if(s.a>a&&s.a<b)cuts.add(s.a);if(s.b>a&&s.b<b)cuts.add(s.b)});
+  e.freezes.forEach(f=>{if(f.t>a&&f.t<b)cuts.add(f.t)});
+  const pts=[...cuts].sort((x,y)=>x-y);const out=[];let o=0;
+  for(let i=0;i<pts.length;i++){const s=pts[i];
+    e.freezes.filter(f=>Math.abs(f.t-s)<1e-6).forEach(f=>{out.push({s0:s,s1:s,rate:0,o0:o,dur:f.dur,id:f.id});o+=f.dur});
+    if(i<pts.length-1){const s1=pts[i+1],mid=(s+s1)/2;const sl=e.slows.find(x=>mid>x.a&&mid<x.b);const r=sl?sl.rate:1;const dur=(s1-s)/r;
+      if(dur>1e-6){out.push({s0:s,s1,rate:r,o0:o,dur});o+=dur}}}
+  if(!out.length)out.push({s0:a,s1:a,rate:1,o0:0,dur:0});
+  out.total=o;return out}
+function pieceAt(t,ps=S.pieces){for(let i=ps.length-1;i>=0;i--)if(t>=ps[i].o0-1e-9)return ps[i];return ps[0]}
+function srcAt(t,ps=S.pieces){const p=pieceAt(t,ps);if(p.rate===0)return p.s0;return Math.min(p.s1,p.s0+(t-p.o0)*p.rate)}
+function total(){return S.pieces.total||0}
+function remapTime(t,oldP,newP){
+  const p=pieceAt(t,oldP);
+  if(p.rate===0){const np=newP.find(q=>q.rate===0&&q.id===p.id);if(np)return np.o0+Math.min(t-p.o0,np.dur)}
+  const s=srcAt(t,oldP);
+  for(const q of newP){if(q.rate>0&&s>=q.s0-1e-9&&s<=q.s1+1e-9)return q.o0+(s-q.s0)/q.rate}
+  return s<=newP[0].s0?0:newP.total}
+function changeEdit(fn){
+  const oldP=buildPieces(S.P);fn(S.P.edit);const newP=buildPieces(S.P);
+  S.P.items.forEach(it=>{it.start=remapTime(it.start,oldP,newP);it.end=Math.max(it.start+.2,remapTime(it.end,oldP,newP));
+    it.kf.forEach(k=>k.t=remapTime(k.t,oldP,newP));it.kf.sort((a,b)=>a.t-b.t)});
+  S.outT=clamp(remapTime(S.outT,oldP,newP),0,newP.total);
+  S.pieces=newP;commit()}
+
+/* ================= ground mapping ================= */
+function updateGround(){const g=S.P.ground;S.H=homog([[0,0],[g.w,0],[g.w,g.d],[0,g.d]],g.quad);S.Hi=inv3(S.H)}
+const toG=p=>p&&happly(S.Hi,p);
+const toS=g=>g&&happly(S.H,g);
+function localAff(p){const g=toG(p);if(!g)return null;const e=.5;
+  const a=toS([g[0]+e,g[1]]),b=toS([g[0]-e,g[1]]),c=toS([g[0],g[1]+e]),d=toS([g[0],g[1]-e]);if(!a||!b||!c||!d)return null;
+  const J=[(a[0]-b[0])/(2*e),(a[1]-b[1])/(2*e),(c[0]-d[0])/(2*e),(c[1]-d[1])/(2*e)];
+  return{J,k:Math.hypot(J[0],J[1]),g}}
+
+/* ================= keyframes ================= */
+function ptsAt(it,t){const k=it.kf;if(k.length===1||t<=k[0].t)return k[0].pts;const last=k[k.length-1];if(t>=last.t)return last.pts;
+  for(let i=0;i<k.length-1;i++){const A=k[i],B=k[i+1];if(t>=A.t&&t<=B.t){const u=(t-A.t)/Math.max(1e-6,B.t-A.t);
+    return A.pts.map((p,j)=>{const q=B.pts[j]||p;return[lerp(p[0],q[0],u),lerp(p[1],q[1],u)]})}}
+  return last.pts}
+function setPts(it,pts){const t=S.outT;
+  if(S.follow){let k=it.kf.find(k=>Math.abs(k.t-t)<1/60);if(k)k.pts=pts;else{it.kf.push({t,pts});it.kf.sort((a,b)=>a.t-b.t)}}
+  else if(it.kf.length===1)it.kf[0].pts=pts;
+  else{const cur=ptsAt(it,t);const d=pts.map((p,i)=>[p[0]-cur[i][0],p[1]-cur[i][1]]);
+    it.kf.forEach(k=>k.pts=k.pts.map((q,i)=>d[i]?[q[0]+d[i][0],q[1]+d[i][1]]:q))}}
+
+/* ================= sources ================= */
+const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';video.crossOrigin='anonymous';
+const DEMO=(()=>{ // procedural broadcast-like pitch, 720x1280, 8 s
+  const W=720,H=1280,DUR=8;
+  const Hp=homog([[46,6],[84,6],[84,62],[46,62]],[[-60,380],[780,380],[1180,1420],[-460,1420]]);
+  const P=g=>happly(Hp,g);
+  const pl=(team,x,y,vx,vy,num)=>({team,x,y,vx,vy,num});
+  const players=[
+    pl('r',58,40,1.6,-0.4,8), pl('r',70,20,1.2,1.6,11), pl('r',52,26,1.0,0.2,6), pl('r',62,54,0.8,-0.6,2),
+    pl('w',73,34,-0.3,0.2,4), pl('w',74,44,-0.2,-0.1,5), pl('w',73,24,-0.4,0.3,3), pl('w',64,33,-0.5,0.4,10), pl('w',80,38,0,0,1)];
+  const pos=(p,t)=>[p.x+p.vx*t,p.y+p.vy*t];
+  function ball(t){const a=pos(players[0],Math.min(t,2.6)),b=pos(players[1],3.8);
+    if(t<2.6){const q=pos(players[0],t);return[q[0]+.6,q[1]+.4]} if(t<3.8){const u=eIO((t-2.6)/1.2);return[lerp(a[0]+.6,b[0],u),lerp(a[1]+.4,b[1],u)]}
+    const q=pos(players[1],t);return[q[0]+.6,q[1]+.4]}
+  const crowd=(()=>{const c=document.createElement('canvas');c.width=W;c.height=420;const x=c.getContext('2d');
+    const g=x.createLinearGradient(0,0,0,420);g.addColorStop(0,'#1a1d24');g.addColorStop(1,'#2b2f38');x.fillStyle=g;x.fillRect(0,0,W,420);
+    let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+    for(let i=0;i<5200;i++){const y=r()*360;x.fillStyle=`hsla(${[0,210,45,0,30][i%5]},${30+r()*40}%,${30+r()*45}%,${.5+r()*.5})`;x.fillRect(r()*W,y,2+r()*2,2+r()*2)}
+    x.fillStyle='#0c3b8f';x.fillRect(0,352,W,26);x.fillStyle='#fff';x.font='700 18px sans-serif';for(let i=0;i<6;i++)x.fillText('TACTIC · LENS',20+i*150,371);return c})();
+  function draw(c,t){t=clamp(t,0,DUR);
+    c.drawImage(crowd,0,0);
+    // grass stripes
+    for(let i=-2;i<22;i++){const x0=i*5.25,x1=x0+5.25;const q=[P([x0,-4]),P([x1,-4]),P([x1,72]),P([x0,72])];if(q.some(v=>!v))continue;
+      c.fillStyle=i%2?'#3f8a35':'#4a9a3e';c.beginPath();q.forEach((v,j)=>j?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()}
+    c.strokeStyle='rgba(255,255,255,.88)';c.lineWidth=3;
+    const seg=pts=>{c.beginPath();pts.forEach((g,j)=>{const v=P(g);if(v)j?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.stroke()};
+    seg([[0,0],[105,0]]);seg([[0,68],[105,68]]);seg([[52.5,0],[52.5,68]]);seg([[105,0],[105,68]]);
+    seg([[88.5,13.84],[88.5,54.16]]);seg([[88.5,13.84],[105,13.84]]);seg([[88.5,54.16],[105,54.16]]);
+    const circ=(cx,cy,r,a0=0,a1=Math.PI*2)=>{const pts=[];for(let i=0;i<=64;i++){const a=lerp(a0,a1,i/64);pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r])}seg(pts)};
+    circ(52.5,34,9.15);circ(94,34,9.15,Math.PI*.705,Math.PI*1.295);
+    // vignette/haze
+    const hz=c.createLinearGradient(0,380,0,700);hz.addColorStop(0,'rgba(200,220,255,.10)');hz.addColorStop(1,'rgba(200,220,255,0)');c.fillStyle=hz;c.fillRect(0,380,W,320);
+    // players sorted by depth
+    const ps=players.map(p=>({p,g:pos(p,t)})).sort((a,b)=>a.g[1]-b.g[1]);
+    for(const {p,g} of ps){const f=P(g),f2=P([g[0]+1,g[1]]);if(!f)continue;const k=Math.hypot(f2[0]-f[0],f2[1]-f[1]);const h=k*1.85,w=k*.55;
+      c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(f[0]+k*.15,f[1],w*.9,w*.35,0,0,7);c.fill();
+      const legs=Math.sin(t*9+p.num)*w*.25;c.fillStyle='#1b1b1b';c.fillRect(f[0]-w*.35+legs*.3,f[1]-h*.42,w*.28,h*.42);c.fillRect(f[0]+w*.07-legs*.3,f[1]-h*.42,w*.28,h*.42);
+      c.fillStyle=p.team==='r'?(p.num===1?'#ffb000':'#d42a2a'):(p.num===1?'#23d18b':'#f2f2f2');c.fillRect(f[0]-w/2,f[1]-h*.82,w,h*.44);
+      c.fillStyle=p.team==='r'?'#1d2a6b':'#f2f2f2';c.fillRect(f[0]-w/2,f[1]-h*.46,w,h*.12);
+      c.fillStyle='#c98e64';c.beginPath();c.arc(f[0],f[1]-h*.9,w*.32,0,7);c.fill()}
+    const b=P(ball(t));if(b){c.fillStyle='#fff';c.beginPath();c.arc(b[0],b[1]-3,4,0,7);c.fill();c.strokeStyle='#222';c.lineWidth=1;c.stroke()}
+  }
+  const feet=(i,t)=>P(pos(players[i],clamp(t,0,DUR)));
+  return{W,H,DUR,draw,feet,P}
+})();
+
+function drawSource(c,t){const s=srcAt(t);
+  if(S.src.kind==='demo')DEMO.draw(c,s);
+  else if(video.readyState>=2)c.drawImage(video,0,0,S.P.videoW,S.P.videoH);
+  else{c.fillStyle='#000';c.fillRect(0,0,S.P.videoW,S.P.videoH)}}
+
+/* ================= annotation rendering ================= */
+const col=role=>S.P.style.colors[role]||role||'#fff';
+const SC=()=>S.P.style.scale;
+function fontPx(){return Math.max(14,S.P.videoH*.019*SC())}
+function envelope(it,t,inD=.5,outD=.45){return{tau:t-it.start,rho:it.end-t,a:Math.min(c01((t-it.start)/inD),c01((it.end-t)/outD))}}
+function polyPath(c,pts){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath()}
+
+function drawSpotDim(c,it,t){if(!it.dim)return;const pts=ptsAt(it,t);const L=localAff(pts[0]);if(!L)return;
+  const{a}=envelope(it,t,.6,.5);if(a<=0)return;const p=pts[0];const r0=L.k*2.6*SC(),r1=L.k*9*SC();
+  const g=c.createRadialGradient(p[0],p[1]-L.k*.8,r0,p[0],p[1]-L.k*.8,r1);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,`rgba(0,0,0,${.5*eOut(a)})`);
+  c.fillStyle=g;c.fillRect(0,0,S.P.videoW,S.P.videoH)}
+
+function drawSpot(c,it,t){
+  const pts=ptsAt(it,t),p=pts[0];const L=localAff(p);if(!L)return;
+  const{tau,rho}=envelope(it,t);const out=c01(rho/.45);const C=col(it.color),N=col('neutral');
+  const R=1.15*it.size*SC();
+  c.save();c.setTransform(RS*L.J[0],RS*L.J[1],RS*L.J[2],RS*L.J[3],RS*p[0],RS*p[1]);
+  // intro flash: wide soft light that collapses onto the player
+  if(tau<.7){const u=c01(tau/.55);const rr=R*(1.4+3.6*(1-eOut(u)));const al=Math.sin(Math.PI*c01(tau/.7))*.75;
+    const g=c.createRadialGradient(0,0,0,0,0,rr);g.addColorStop(0,hexA(C,al));g.addColorStop(.55,hexA(C,al*.45));g.addColorStop(1,hexA(C,0));
+    c.fillStyle=g;c.beginPath();c.arc(0,0,rr,0,7);c.fill()}
+  // resting glow
+  const ga=.42*c01((tau-.25)/.3)*out;if(ga>0){const g=c.createRadialGradient(0,0,R*.5,0,0,R*2.3);g.addColorStop(0,hexA(C,ga));g.addColorStop(1,hexA(C,0));c.fillStyle=g;c.beginPath();c.arc(0,0,R*2.3,0,7);c.fill()}
+  if(it.ring!==false){
+    const s=(tau<.5?1+.9*(1-eBack(c01((tau-.1)/.4))):1)*(.55+.45*eOut(out));const al=c01((tau-.08)/.22)*out;
+    if(al>0){c.globalAlpha=al;const r=R*s;
+      // inner disc
+      const g=c.createRadialGradient(0,0,0,0,0,r*.8);g.addColorStop(0,mixHex(C,'#ffffff',.55));g.addColorStop(.6,C);g.addColorStop(1,hexA(C,.85));
+      c.fillStyle=g;c.beginPath();c.arc(0,0,r*.78,0,7);c.fill();
+      c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=r*.06;c.beginPath();c.arc(0,0,r*.5,0,7);c.stroke();
+      // segmented outer ring, slowly rotating
+      const nSeg=6,gap=.32,rot=tau*.55;c.lineCap='butt';
+      c.lineWidth=r*.26;c.strokeStyle='rgba(0,0,0,.45)';for(let i=0;i<nSeg;i++){const a0=rot+i*Math.PI*2/nSeg;c.beginPath();c.arc(0,0,r*1.02,a0,a0+Math.PI*2/nSeg-gap);c.stroke()}
+      c.lineWidth=r*.2;c.strokeStyle=N;for(let i=0;i<nSeg;i++){const a0=rot+i*Math.PI*2/nSeg;c.beginPath();c.arc(0,0,r*1.02,a0,a0+Math.PI*2/nSeg-gap);c.stroke()}
+      c.globalAlpha=1}}
+  c.restore();
+  if(it.label)redrawLabel(c,it,t);
+}
+function redrawLabel(c,it,t){const pts=ptsAt(it,t),p=pts[0];const L=localAff(p);if(!L)return;const tau=t-it.start,rho=it.end-t;
+  const at=pts[1]?[pts[1][0],pts[1][1]-fontPx()*.55]:[p[0],p[1]-L.k*(it.lift||1.9)-fontPx()*.55];
+  drawLabel(c,it.label,at,col(it.color),c01((tau-.3)/.3)*c01(rho/.35),it.labelStyle||'flag',c01((tau-.28)/.42),c01(rho/.4))}
+function drawLabel(c,text,at,C,a,style,pi,po){if(a<=0)return;const fs=fontPx();c.save();
+  c.font=`700 ${fs}px "Barlow Condensed","Noto Sans SC",system-ui,sans-serif`;const tw=c.measureText(text).width;
+  if(style==='plain'){c.globalAlpha=a;const y=at[1]+(1-eOut(a))*fs*.6;c.textAlign='center';c.textBaseline='bottom';c.lineWidth=fs*.18;c.strokeStyle='rgba(0,0,0,.55)';c.lineJoin='round';c.strokeText(text,at[0],y);c.fillStyle='#fff';c.fillText(text,at[0],y);c.restore();return}
+  // flag that unfolds out of its coloured tip, and folds back into it on the way out
+  const u=Math.min(pi==null?a:pi,po==null?1:po);if(u<=0){c.restore();return}
+  const tipP=eOut(c01(u/.3)),bodyP=eIO(c01((u-.12)/.88));
+  const ph=fs*.38,h=fs*1.36,w=tw+ph*2,notch=h*.46,tail=fs*.32;
+  const x=at[0]-w/2+notch/2,top=at[1]-tail-h;const sk=(1-bodyP)*h*.75,bw=w*bodyP;
+  // tip
+  c.globalAlpha=tipP;c.fillStyle=C;c.beginPath();c.moveTo(x+1,top);c.lineTo(x-notch*tipP,top+h/2);c.lineTo(x+1,top+h);c.closePath();c.fill();
+  if(bw>1){const body=()=>{c.beginPath();c.moveTo(x,top+h);c.lineTo(x+bw,top+h);c.lineTo(x+bw+sk,top);c.lineTo(x+sk,top);c.closePath()};
+    c.globalAlpha=1;body();c.fillStyle='rgba(10,14,14,.25)';c.fill();
+    c.lineWidth=Math.max(1,fs*.05);c.strokeStyle='rgba(255,255,255,.16)';c.stroke();
+    // coloured hairline along the bottom edge
+    c.fillStyle=C;c.fillRect(x,top+h-fs*.08,bw,fs*.08);
+    c.save();body();c.clip();c.globalAlpha=c01((bodyP-.35)/.5);c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='left';
+    c.shadowColor='rgba(0,0,0,.85)';c.shadowBlur=5*RS;c.fillText(text,x+ph,top+h/2+fs*.04);c.restore();
+    const ta=c01((bodyP-.85)/.15);if(ta>0){c.globalAlpha=ta;c.fillStyle='rgba(10,14,14,.25)';c.beginPath();c.moveTo(at[0]-fs*.22,top+h);c.lineTo(at[0]+fs*.22,top+h);c.lineTo(at[0],top+h+tail);c.closePath();c.fill()}}
+  c.restore()}
+
+function arrowPath(it,pts){const g0=toG(pts[0]),g1=toG(pts[1]);if(!g0||!g1)return null;
+  const dx=g1[0]-g0[0],dy=g1[1]-g0[1],len=Math.hypot(dx,dy)||1e-3;const nx=-dy/len,ny=dx/len;
+  const C=[(g0[0]+g1[0])/2+nx*len*(it.bend||0)*.5,(g0[1]+g1[1])/2+ny*len*(it.bend||0)*.5];
+  const N=60,ps=[],ls=[0];for(let i=0;i<=N;i++){const u=i/N,v=1-u;ps.push([v*v*g0[0]+2*u*v*C[0]+u*u*g1[0],v*v*g0[1]+2*u*v*C[1]+u*u*g1[1]]);if(i)ls.push(ls[i-1]+Math.hypot(ps[i][0]-ps[i-1][0],ps[i][1]-ps[i-1][1]))}
+  const L=ls[N];const at=l=>{l=clamp(l,0,L);let i=1;while(i<N&&ls[i]<l)i++;const u=(l-ls[i-1])/Math.max(1e-6,ls[i]-ls[i-1]);
+    const x=lerp(ps[i-1][0],ps[i][0],u),y=lerp(ps[i-1][1],ps[i][1],u);const tx=ps[i][0]-ps[i-1][0],ty=ps[i][1]-ps[i-1][1],tl=Math.hypot(tx,ty)||1;return{x,y,tx:tx/tl,ty:ty/tl}};
+  return{L,at,ps}}
+function strip(path,l0,l1,w){const pts=[],back=[];const n=Math.max(2,Math.ceil((l1-l0)/.4));
+  for(let i=0;i<=n;i++){const q=path.at(lerp(l0,l1,i/n));const a=toS([q.x-q.ty*w/2,q.y+q.tx*w/2]),b=toS([q.x+q.ty*w/2,q.y-q.tx*w/2]);if(!a||!b)return null;pts.push(a);back.unshift(b)}
+  return pts.concat(back)}
+function drawArrow(c,it,t){
+  const pts=ptsAt(it,t);const path=arrowPath(it,pts);if(!path)return;
+  const tau=t-it.start,rho=it.end-t;const grow=eIO(c01(tau/(it.grow||.8)));const retr=eIn(c01(1-rho/.55));
+  const sc=SC(),w=.34*sc*(it.width||1),hl=1.7*sc*(it.width||1),hw=1.45*sc*(it.width||1);
+  const L=path.L,tip=L*grow,tail=L*retr;if(tip-tail<.05)return;
+  const C=col(it.color);const polys=[];const bodyEnd=Math.max(tail,tip-hl*.85);
+  if(it.dashed){const dl=1.15*sc,gl=.8*sc;for(let s=0;s<bodyEnd;s+=dl+gl){const a=Math.max(s,tail),b=Math.min(s+dl,bodyEnd);if(b>a){const p=strip(path,a,b,w);if(p)polys.push(p)}}}
+  else if(bodyEnd>tail){const p=strip(path,tail,bodyEnd,w);if(p)polys.push(p)}
+  // head at current tip, oriented along tangent
+  const q=path.at(tip),hb={x:q.x-q.tx*hl,y:q.y-q.ty*hl};
+  const head=[toS([q.x+q.tx*.05,q.y+q.ty*.05]),toS([hb.x-q.ty*hw/2,hb.y+q.tx*hw/2]),toS([hb.x+q.tx*hl*.18,hb.y+q.ty*hl*.18]),toS([hb.x+q.ty*hw/2,hb.y-q.tx*hw/2])];
+  if(head.every(Boolean))polys.push(head);
+  // landing target (white ring, hatched fill, chevron) at the receiver end
+  if(it.target)drawTarget(c,it,path,grow,rho,sc,C);
+  // ribbon with a thickness edge: dark extruded side under a bright top face
+  const Lk=localAff(pts[0]);const dep=Math.max(1.5,(Lk?Lk.k:10)*.09*sc);
+  c.save();
+  c.fillStyle='rgba(0,0,0,.32)';c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=7*RS;c.shadowOffsetY=4*RS;polys.forEach(p=>{polyPath(c,p);c.fill()});
+  c.shadowColor='transparent';c.shadowOffsetY=0;c.fillStyle=mixHex(C,'#000000',.45);
+  polys.forEach(p=>{c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]+dep):c.moveTo(q[0],q[1]+dep));c.closePath();c.fill();
+    for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(b[0],b[1]+dep);c.lineTo(a[0],a[1]+dep);c.closePath();c.fill()}});
+  c.shadowColor=hexA(C,.6);c.shadowBlur=10*RS;c.fillStyle=C;polys.forEach(p=>{polyPath(c,p);c.fill()});
+  c.shadowBlur=0;c.strokeStyle=hexA('#ffffff',.35);c.lineWidth=Math.max(.8,dep*.35);polys.forEach(p=>{polyPath(c,p);c.stroke()});
+  c.restore()}
+function drawTarget(c,it,path,grow,rho,sc,C){const g=c01((grow-.78)/.22);if(g<=0)return;const out=c01(rho/.4);if(out<=0)return;
+  const q=path.at(path.L);const R=1.9*sc*(it.targetSize||1);const L=localAff(toS([q.x,q.y]));if(!L)return;const p=toS([q.x,q.y]);
+  const s=1+.35*(1-eOut(g));const a=eOut(g)*out;
+  c.save();c.setTransform(RS*L.J[0],RS*L.J[1],RS*L.J[2],RS*L.J[3],RS*p[0],RS*p[1]);c.globalAlpha=a;
+  c.beginPath();c.arc(0,0,R*s,0,7);c.save();c.clip();c.fillStyle='rgba(255,255,255,.07)';c.fillRect(-R*2,-R*2,R*4,R*4);
+  c.strokeStyle='rgba(255,255,255,.42)';c.lineWidth=R*.16;for(let k=-6;k<=6;k++){c.beginPath();c.moveTo(-R*2+k*R*.42,-R*2);c.lineTo(R*2+k*R*.42,R*2);c.stroke()}c.restore();
+  c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=R*.2;c.beginPath();c.arc(0,0,R*s+R*.05,0,7);c.stroke();
+  c.strokeStyle='#fff';c.lineWidth=R*.13;c.beginPath();c.arc(0,0,R*s,0,7);c.stroke();
+  // chevron pointing along the pass direction
+  const an=Math.atan2(q.ty,q.tx);c.rotate(an);c.fillStyle='#fff';const cs=R*.42;
+  c.beginPath();c.moveTo(cs*.9,0);c.lineTo(-cs*.6,-cs*.7);c.lineTo(-cs*.25,0);c.lineTo(-cs*.6,cs*.7);c.closePath();c.fill();
+  c.restore()}
+
+function drawZone(c,it,t){const pts=ptsAt(it,t);if(pts.length<3)return;const{tau,a}=envelope(it,t,.5,.45);if(a<=0)return;const C=col(it.color);
+  const cx=pts.reduce((s,p)=>s+p[0],0)/pts.length,cy=pts.reduce((s,p)=>s+p[1],0)/pts.length;const s=.9+.1*eOut(c01(tau/.5));
+  const sp=pts.map(p=>[cx+(p[0]-cx)*s,cy+(p[1]-cy)*s]);
+  c.save();c.globalAlpha=a;polyPath(c,sp);c.fillStyle=hexA(C,(it.opacity??.38));c.fill();
+  // drifting hatch inside
+  c.save();polyPath(c,sp);c.clip();c.strokeStyle=hexA('#ffffff',.08);c.lineWidth=S.P.videoW*.012;const off=(tau*40)%(S.P.videoW*.05);
+  for(let x=-S.P.videoH;x<S.P.videoW+S.P.videoH;x+=S.P.videoW*.05){c.beginPath();c.moveTo(x+off,0);c.lineTo(x+off-S.P.videoH,S.P.videoH);c.stroke()}c.restore();
+  c.lineJoin='round';c.strokeStyle=hexA(C,.95);c.lineWidth=Math.max(2,S.P.videoW*.004*SC());c.shadowColor=hexA(C,.8);c.shadowBlur=10*RS;polyPath(c,sp);c.stroke();
+  c.restore()}
+
+function drawCone(c,it,t){const pts=ptsAt(it,t);const g0=toG(pts[0]),g1=toG(pts[1]);if(!g0||!g1)return;const{tau,a}=envelope(it,t,.6,.45);if(a<=0)return;
+  const C=col(it.color);const dir=Math.atan2(g1[1]-g0[1],g1[0]-g0[0]);const len=Math.hypot(g1[0]-g0[0],g1[1]-g0[1])*eOut(c01(tau/.6));const sp=(it.spread||40)*Math.PI/180;
+  const poly=[toS(g0)];for(let i=0;i<=32;i++){const an=dir-sp/2+sp*i/32;poly.push(toS([g0[0]+Math.cos(an)*len,g0[1]+Math.sin(an)*len]))}if(poly.some(v=>!v))return;
+  const tip=toS([g0[0]+Math.cos(dir)*len,g0[1]+Math.sin(dir)*len]);
+  c.save();c.globalAlpha=a;const gr=c.createLinearGradient(pts[0][0],pts[0][1],tip[0],tip[1]);gr.addColorStop(0,hexA(C,.7));gr.addColorStop(1,hexA(C,.05));
+  polyPath(c,poly);c.fillStyle=gr;c.fill();c.strokeStyle=hexA(C,.6);c.lineWidth=Math.max(1.5,S.P.videoW*.0025);
+  c.beginPath();c.moveTo(poly[0][0],poly[0][1]);c.lineTo(poly[1][0],poly[1][1]);c.moveTo(poly[0][0],poly[0][1]);c.lineTo(poly[poly.length-1][0],poly[poly.length-1][1]);c.stroke();c.restore()}
+
+function drawLine(c,it,t){const pts=ptsAt(it,t);if(pts.length<2)return;const{tau,rho}=envelope(it,t);const out=c01(rho/.45);const C=col(it.color),N=col('neutral');
+  const f=eIO(c01(tau/(.25*(pts.length-1)+.3)))*(pts.length-1);
+  c.save();c.globalAlpha=out;c.lineCap='round';
+  const lw=Math.max(2.5,S.P.videoW*.006*SC());
+  for(let pass=0;pass<2;pass++){c.beginPath();c.moveTo(pts[0][0],pts[0][1]);
+    for(let i=1;i<pts.length;i++){const u=c01(f-(i-1));if(u<=0)break;c.lineTo(lerp(pts[i-1][0],pts[i][0],u),lerp(pts[i-1][1],pts[i][1],u))}
+    if(pass===0){c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=lw*2.1}else{c.strokeStyle=C;c.lineWidth=lw;c.shadowColor=hexA(C,.9);c.shadowBlur=12*RS}c.stroke()}
+  c.shadowBlur=0*RS;
+  pts.forEach((p,i)=>{const u=c01((f-(i-.4))/.6);if(u<=0)return;const L=localAff(p);if(!L)return;c.save();c.setTransform(RS*L.J[0],RS*L.J[1],RS*L.J[2],RS*L.J[3],RS*p[0],RS*p[1]);
+    const r=.62*SC()*eBack(u);c.fillStyle='rgba(0,0,0,.55)';c.beginPath();c.arc(0,0,r*1.25,0,7);c.fill();c.fillStyle=C;c.beginPath();c.arc(0,0,r,0,7);c.fill();
+    c.strokeStyle=N;c.lineWidth=r*.28;c.beginPath();c.arc(0,0,r*1.05,0,7);c.stroke();c.restore()});
+  c.restore()}
+
+/* callout: capsule (translucent black, neon-green rim, white text) with a leader line to the player */
+const CALLOUT_GREEN='#6dff3a';
+function drawCallout(c,it,t){const pts=ptsAt(it,t);const A=pts[0],B=pts[1];const tau=t-it.start,rho=it.end-t;
+  const out=c01(rho/.3);if(out<=0)return;const G=CALLOUT_GREEN;const fs=fontPx()*1.5*(it.fs||1);
+  c.save();c.globalAlpha=out;
+  // anchor dot
+  const dp=eBack(c01(tau/.22));if(dp>0){c.fillStyle=G;c.shadowColor=G;c.shadowBlur=10*RS;c.beginPath();c.arc(A[0],A[1],fs*.17*dp,0,7);c.fill();
+    c.shadowBlur=0;c.strokeStyle=hexA(G,.55);c.lineWidth=fs*.06;c.beginPath();c.arc(A[0],A[1],fs*.34*dp,0,7);c.stroke()}
+  // capsule geometry
+  c.font=`900 ${fs}px "Noto Sans SC",system-ui,sans-serif`;const tw=c.measureText(it.text).width;const h=fs*1.62,w=tw+fs*1.3;
+  // leader line from anchor to the nearest point on the capsule edge
+  const dx=B[0]-A[0],dy=B[1]-A[1];const hx=w/2,hy=h/2;const k=Math.min(Math.abs(dx)>1e-6?hx/Math.abs(dx):1e9,Math.abs(dy)>1e-6?hy/Math.abs(dy):1e9);
+  const E=[B[0]-dx*Math.min(1,k),B[1]-dy*Math.min(1,k)];const lp=eIO(c01((tau-.1)/.3));
+  if(lp>0){c.strokeStyle=G;c.lineWidth=Math.max(1.5,fs*.09);c.lineCap='round';c.shadowColor=hexA(G,.9);c.shadowBlur=8*RS;
+    c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(lerp(A[0],E[0],lp),lerp(A[1],E[1],lp));c.stroke();c.shadowBlur=0}
+  const cp=c01((tau-.32)/.25);if(cp>0){const sc=.7+.3*eBack(cp);c.translate(B[0],B[1]);c.scale(sc,sc);c.globalAlpha=out*c01(cp*1.6);
+    c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2);c.fillStyle='rgba(6,10,8,.58)';c.fill();
+    c.lineWidth=Math.max(2,fs*.11);c.strokeStyle=G;c.shadowColor=G;c.shadowBlur=14*RS;c.stroke();c.shadowBlur=0;
+    c.lineWidth=Math.max(1,fs*.04);c.strokeStyle='rgba(255,255,255,.18)';c.beginPath();c.roundRect(-w/2+fs*.16,-h/2+fs*.16,w-fs*.32,h-fs*.32,(h-fs*.32)/2);c.stroke();
+    c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=4*RS;c.fillText(it.text,0,fs*.05)}
+  c.restore()}
+const DRAW={callout:drawCallout,spot:drawSpot,arrow:drawArrow,zone:drawZone,cone:drawCone,line:drawLine};
+/* players stand ON the ring: copy non-grass source pixels inside each ring's box back over it */
+const occC=document.createElement('canvas'),occX=occC.getContext('2d',{willReadFrequently:true});
+const tmpC=document.createElement('canvas'),tmpX=tmpC.getContext('2d');
+function occludeSpots(c,t,spots){if(!spots.length)return;const W=S.P.videoW,H=S.P.videoH;
+  if(occC.width!==W||occC.height!==H){occC.width=W;occC.height=H}drawSource(occX,t);
+  for(const it of spots){const p=ptsAt(it,t)[0];const L=localAff(p);if(!L)continue;
+    const R=1.15*it.size*SC()*1.35;const ex=Math.abs(L.J[0])*R+Math.abs(L.J[2])*R,ey=Math.abs(L.J[1])*R+Math.abs(L.J[3])*R;
+    const x0=Math.max(0,Math.floor(p[0]-ex)),y0=Math.max(0,Math.floor(p[1]-ey-L.k*.6)),x1=Math.min(W,Math.ceil(p[0]+ex)),y1=Math.min(H,Math.ceil(p[1]+ey));
+    const bw=x1-x0,bh=y1-y0;if(bw<2||bh<2)continue;const img=occX.getImageData(x0,y0,bw,bh),d=img.data;
+    // local grass colour = median of the box border
+    const br=[],bg=[],bb=[];const push=(xx,yy)=>{const o=(yy*bw+xx)*4;if(Math.min(d[o],d[o+1],d[o+2])>170)return;br.push(d[o]);bg.push(d[o+1]);bb.push(d[o+2])};
+    for(let xx=0;xx<bw;xx+=2){push(xx,0);push(xx,bh-1)}for(let yy=0;yy<bh;yy+=2){push(0,yy);push(bw-1,yy)}
+    const med=a=>{a.sort((u,v)=>u-v);return a[a.length>>1]||0};const gr=med(br),gg=med(bg),gb=med(bb);
+    const band=Math.max(2.5,L.k*.42),legTop=p[1]-L.k*3.2,legBot=p[1]+L.k*.35;
+    const A=new Float32Array(bw*bh);
+    for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){const o=(yy*bw+xx)*4,r=d[o],g=d[o+1],b=d[o+2];
+      const dist=Math.abs(r-gr)+Math.abs(g-gg)*1.15+Math.abs(b-gb);let a=c01((dist-34)/38);
+      const mx=Math.max(r,g,b),mn=Math.min(r,g,b);const X=x0+xx,Y=y0+yy;
+      const inLegs=Math.abs(X-p[0])<band&&Y>legTop&&Y<legBot;
+      const lineish=(mn>120&&mx-mn<60)||(g>=r-6&&g>=b&&mx-mn<75&&(r+g+b)>(gr+gg+gb)+25);
+      if(!inLegs&&lineish)a=0; // pitch line (or its blurred edge) outside the player's legs
+      A[yy*bw+xx]=a}
+    // grow the matte by one pixel so thin boots/shins survive, then soften
+    for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++){let m=A[yy*bw+xx];
+      for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const u=xx+ox,v=yy+oy;if(u>=0&&v>=0&&u<bw&&v<bh){const q=A[v*bw+u]*(ox&&oy?.6:.85);if(q>m)m=q}}
+      d[(yy*bw+xx)*4+3]=Math.round(255*m)}
+    tmpC.width=bw;tmpC.height=bh;tmpX.putImageData(img,0,0);c.drawImage(tmpC,x0,y0)}}
+
+function drawAnnotations(c,t){const act=S.P.items.filter(it=>t>=it.start&&t<=it.end&&!it.hidden);
+  act.filter(it=>it.type==='spot').forEach(it=>drawSpotDim(c,it,t));
+  const order={zone:0,cone:1,line:2,arrow:3,spot:4};
+  act.filter(it=>it.type!=='callout').sort((a,b)=>order[a.type]-order[b.type]).forEach(it=>DRAW[it.type](c,it,t));
+  const occ=act.filter(it=>it.type==='spot'&&it.ring!==false&&it.occlude!==false&&t-it.start>.12&&it.end-t>.05);
+  if(occ.length){occludeSpots(c,t,occ);act.filter(it=>it.type==='spot'&&it.label).forEach(it=>redrawLabel(c,it,t))}
+  act.filter(it=>it.type==='callout').forEach(it=>drawCallout(c,it,t))}
+
+/* ================= editor overlay ================= */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+function dispK(){return S.P.videoW/Math.max(1,cv.getBoundingClientRect().width)}
+function drawEditor(c,t){const k=dispK();
+  if(S.tool==='ground'){const g=S.P.ground;c.save();c.strokeStyle='rgba(120,220,255,.75)';c.lineWidth=1.5*k;
+    const nx=8,ny=8;for(let i=0;i<=nx;i++){const a=toS([g.w*i/nx,0]),b=toS([g.w*i/nx,g.d]);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}}
+    for(let j=0;j<=ny;j++){const a=toS([0,g.d*j/ny]),b=toS([g.w,g.d*j/ny]);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}}
+    c.lineWidth=3*k;c.strokeStyle='#7fe0ff';polyPath(c,g.quad);c.stroke();
+    g.quad.forEach((p,i)=>{c.fillStyle='#0c1210';c.strokeStyle='#7fe0ff';c.lineWidth=2.5*k;c.beginPath();c.arc(p[0],p[1],9*k,0,7);c.fill();c.stroke();
+      c.fillStyle='#7fe0ff';c.font=`700 ${12*k}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(['左上','右上','右下','左下'][i],p[0],p[1]-20*k)});
+    c.restore()}
+  const it=selItem();if(it){const pts=ptsAt(it,t);const on=t>=it.start&&t<=it.end;c.save();
+    if(it.type==='zone'||it.type==='line'){c.setLineDash([6*k,5*k]);c.strokeStyle='rgba(255,255,255,.6)';c.lineWidth=1.2*k;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));if(it.type==='zone')c.closePath();c.stroke();c.setLineDash([])}
+    pts.forEach(p=>{c.beginPath();c.arc(p[0],p[1],7*k,0,7);c.fillStyle=on?'rgba(255,255,255,.95)':'rgba(255,255,255,.4)';c.fill();c.lineWidth=2*k;c.strokeStyle='#000';c.stroke()});
+    if(S.follow&&it.kf.some(f=>Math.abs(f.t-t)<1/60)){const p=pts[0];c.fillStyle='#ffe14d';c.font=`700 ${11*k}px sans-serif`;c.fillText('◆ 关键帧',p[0]+10*k,p[1]+18*k)}
+    c.restore()}
+  if(S.draft){const d=S.draft;c.save();c.strokeStyle='#fff';c.setLineDash([5*k,4*k]);c.lineWidth=1.5*k;c.beginPath();d.pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));if(d.hover)c.lineTo(d.hover[0],d.hover[1]);c.stroke();
+    d.pts.forEach(p=>{c.beginPath();c.arc(p[0],p[1],5*k,0,7);c.fillStyle='#fff';c.fill()});c.restore()}
+}
+
+function render(){const P=S.P;if(cv.width!==P.videoW||cv.height!==P.videoH){cv.width=P.videoW;cv.height=P.videoH}
+  drawSource(ctx,S.outT);
+  // draft previews for drag tools
+  const t=S.outT;drawAnnotations(ctx,t);
+  if(S.drag&&S.drag.preview)DRAW[S.drag.preview.type](ctx,S.drag.preview,S.drag.preview.start+1.5);
+  drawEditor(ctx,t)}
+
+/* ================= playback loop ================= */
+let lastWall=0;
+function frame(now){const dt=lastWall?Math.min(.1,(now-lastWall)/1000):0;lastWall=now;
+  if(S.playing&&!S.busy){S.outT+=dt;if(S.outT>=total()){S.outT=total();setPlaying(false)}
+    if(S.src.kind==='video'){const p=pieceAt(S.outT);const exp=srcAt(S.outT);
+      if(p.rate===0){if(!video.paused)video.pause();if(Math.abs(video.currentTime-exp)>.03&&!video.seeking)video.currentTime=exp}
+      else{if(Math.abs(video.playbackRate-p.rate)>1e-3)video.playbackRate=p.rate;
+        if(!video.seeking&&Math.abs(video.currentTime-exp)>.18)video.currentTime=exp;
+        if(video.paused&&S.playing)video.play().catch(()=>{})}}
+    updateClock()}
+  else if(S.src.kind==='video'&&!S.busy){const exp=srcAt(S.outT);if(!video.paused)video.pause();if(Math.abs(video.currentTime-exp)>.004&&!video.seeking&&S.lastSeek!==exp){S.lastSeek=exp;video.currentTime=exp}}
+  render();requestAnimationFrame(frame)}
+function setPlaying(v){S.playing=v;if(v&&S.outT>=total()-.01)S.outT=0;if(!v&&S.src.kind==='video')video.pause();$('#bPlay').textContent=v?'❚❚ 暂停':'▶ 播放'}
+function seek(t){S.outT=clamp(t,0,total());S.lastSeek=-1;updateClock()}
+function updateClock(){const p=pieceAt(S.outT);$('#tc').innerHTML=`${fmt(S.outT)}<small>/ ${fmt(total())} · 原片 ${srcAt(S.outT).toFixed(2)}s</small>`;
+  const r=$('#rateTag');r.className='rate'+(p.rate===0?' freeze':p.rate<1?' slow':'');r.textContent=p.rate===0?'定格':p.rate.toFixed(2).replace(/0$/,'')+'×';
+  const ph=$('#ph');if(ph)ph.style.left=tlX(S.outT)+'px'}
+
+/* ================= items ================= */
+function selItem(){return S.P.items.find(i=>i.id===S.sel)}
+function addItem(o){const it=Object.assign({id:uid(),start:S.outT,end:Math.min(total(),S.outT+3),color:'primary',kf:[]},o);
+  if(it.end-it.start<.6)it.start=Math.max(0,it.end-3);
+  S.P.items.push(it);S.sel=it.id;commit();return it}
+function mkSpot(p){return addItem({type:'spot',label:'',size:1,dim:true,ring:true,lift:1.9,kf:[{t:S.outT,pts:[p]}]})}
+function delItem(id){S.P.items=S.P.items.filter(i=>i.id!==id);if(S.sel===id)S.sel=null;commit()}
+
+/* ================= canvas interaction ================= */
+const TOOLS=[
+  ['select','选择','V','<path d="M5 3l14 8-6 2-2 6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'],
+  ['spot','光圈','S','<ellipse cx="12" cy="15" rx="8" ry="3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 2"/><circle cx="12" cy="7" r="2.5" fill="currentColor"/><path d="M12 9.5v5" stroke="currentColor" stroke-width="2"/>'],
+  ['pass','传球','A','<path d="M4 19C8 9 14 7 19 6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 3.5l5 2.3-3.6 4.1z" fill="currentColor"/>'],
+  ['run','跑位','R','<path d="M4 19l13-11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3.5 2.5"/><path d="M14 5.5l5.5-1-1.2 5.4z" fill="currentColor"/>'],
+  ['rect','矩形区','B','<path d="M7 6h12l-2 12H3z" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'],
+  ['zone','多边形','Z','<path d="M4 8l8-4 8 6-3 9-10-1z" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'],
+  ['cone','视野','C','<path d="M5 18L19 6M5 18l15 0" stroke="currentColor" stroke-width="1.6"/><path d="M5 18L19 6A16 16 0 0 1 20 18z" fill="currentColor" fill-opacity=".35"/>'],
+  ['line','防线','L','<path d="M3 16l6-4 6 2 6-5" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="3" cy="16" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="15" cy="14" r="2.2"/><circle cx="21" cy="9" r="2.2"/></g>'],
+  null,
+  ['ground','地面校准','G','<path d="M6 6h12l4 13H2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 6v13M4 12.5h16" stroke="currentColor" stroke-width="1.2"/>'],
+];
+const HINTS={select:'点选标注可拖动 · 拖手柄改形状 · <b>空格</b> 播放 · <b>←/→</b> 逐帧',spot:'<b>点击球员脚下</b> 放置光圈，在右侧填写名字',pass:'从传球人<b>拖到</b>落点，生成传球箭头',run:'从跑位起点<b>拖到</b>终点，生成跑位虚线',
+  rect:'沿地面<b>拖出</b>矩形区域（自动贴合草地透视）',zone:'依次<b>点击</b>区域顶点，<b>双击/回车</b>完成',cone:'从球员脚下<b>拖向</b>他观察的方向',line:'依次<b>点击</b>每名后卫脚下，<b>双击/回车</b>完成',
+  ground:'拖动四个角，对齐球场上一个已知矩形（如禁区），右侧选尺寸'};
+function buildRail(){const r=$('#rail');r.innerHTML='';TOOLS.forEach(t=>{if(!t){r.appendChild(document.createElement('hr'));return}
+  const b=document.createElement('button');b.className='tool'+(S.tool===t[0]?' on':'');b.dataset.tool=t[0];b.title=t[1]+' ('+t[2]+')';
+  b.innerHTML=`<svg viewBox="0 0 24 24">${t[3]}</svg>${t[1]}<kbd>${t[2]}</kbd>`;b.onclick=()=>setTool(t[0]);r.appendChild(b)})}
+function setTool(t){if(S.draft&&S.draft.pts.length>=(S.draft.type==='zone'?3:2))finishDraft();S.draft=null;S.tool=t;buildRail();$('#hint').innerHTML=HINTS[t]||''}
+
+function evPt(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S.P.videoW,(e.clientY-r.top)/r.height*S.P.videoH]}
+const d2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const u=c01(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1));return d2(p,[a[0]+dx*u,a[1]+dy*u])}
+function inPoly(p,ps){let ins=false;for(let i=0,j=ps.length-1;i<ps.length;j=i++){const a=ps[i],b=ps[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])ins=!ins}return ins}
+function hitItem(p){const k=dispK(),t=S.outT;const act=S.P.items.filter(it=>t>=it.start&&t<=it.end).reverse();
+  for(const it of act){const pts=ptsAt(it,t);
+    if(it.type==='spot'&&d2(p,pts[0])<34*k)return it;
+    if(it.type==='arrow'){const path=arrowPath(it,pts);if(path){const sp=path.ps.map(toS).filter(Boolean);for(let i=1;i<sp.length;i++)if(segDist(p,sp[i-1],sp[i])<14*k)return it}}
+    if(it.type==='line'){for(let i=1;i<pts.length;i++)if(segDist(p,pts[i-1],pts[i])<14*k)return it}
+    if(it.type==='zone'&&inPoly(p,pts))return it;
+    if(it.type==='cone'&&segDist(p,pts[0],pts[1])<24*k)return it}
+  return null}
+
+cv.addEventListener('pointerdown',e=>{if(S.busy)return;cv.setPointerCapture(e.pointerId);const p=evPt(e),k=dispK();setPlaying(false);
+  if(S.tool==='ground'){const i=S.P.ground.quad.findIndex(q=>d2(q,p)<16*k);if(i>=0)S.drag={kind:'gq',i};return}
+  if(S.tool==='select'){
+    const it=selItem();if(it){const pts=ptsAt(it,S.outT);const i=pts.findIndex(q=>d2(q,p)<12*k);if(i>=0){S.drag={kind:'pt',it,i,base:pts.map(q=>q.slice())};return}}
+    const h=hitItem(p);if(h){S.sel=h.id;S.drag={kind:'move',it:h,start:p,base:ptsAt(h,S.outT).map(q=>q.slice())};refreshUI();return}
+    S.sel=null;refreshUI();return}
+  if(S.tool==='spot'){mkSpot(p);setTool('select');focusLabel();return}
+  if(S.tool==='pass'||S.tool==='run'||S.tool==='cone'||S.tool==='rect'){S.drag={kind:'create',tool:S.tool,a:p,b:p};return}
+  if(S.tool==='zone'||S.tool==='line'){
+    if(!S.draft)S.draft={type:S.tool,pts:[]};
+    if(S.draft.pts.length>=3&&S.tool==='zone'&&d2(p,S.draft.pts[0])<14*k){finishDraft();return}
+    S.draft.pts.push(p);return}
+});
+cv.addEventListener('pointermove',e=>{const p=evPt(e);if(S.draft)S.draft.hover=p;const d=S.drag;if(!d)return;
+  if(d.kind==='gq'){S.P.ground.quad[d.i]=p;updateGround();return}
+  if(d.kind==='pt'){const pts=d.base.map(q=>q.slice());pts[d.i]=p;setPts(d.it,pts);return}
+  if(d.kind==='move'){const dx=p[0]-d.start[0],dy=p[1]-d.start[1];setPts(d.it,d.base.map(q=>[q[0]+dx,q[1]+dy]));return}
+  if(d.kind==='create'){d.b=p;d.preview=previewFor(d)}});
+cv.addEventListener('pointerup',e=>{const d=S.drag;S.drag=null;if(!d)return;
+  if(d.kind==='create'){if(d2(d.a,d.b)<8*dispK()){toast('拖动一段距离来创建');return}
+    const o=previewFor(d);delete o.start;delete o.end;o.kf=[{t:S.outT,pts:o.kf[0].pts}];addItem(o);setTool('select');return}
+  commit()});
+cv.addEventListener('dblclick',()=>{if(S.draft)finishDraft()});
+function rectPts(a,b){const ga=toG(a),gb=toG(b);if(!ga||!gb)return[a,[b[0],a[1]],b,[a[0],b[1]]];return[[ga[0],ga[1]],[gb[0],ga[1]],[gb[0],gb[1]],[ga[0],gb[1]]].map(toS)}
+function previewFor(d){const base={start:0,end:99,color:'primary'};
+  if(d.tool==='pass')return{...base,type:'arrow',dashed:false,bend:0,width:1,color:'primary',kf:[{t:0,pts:[d.a,d.b]}]};
+  if(d.tool==='run')return{...base,type:'arrow',dashed:true,bend:0,width:.85,color:'run',kf:[{t:0,pts:[d.a,d.b]}]};
+  if(d.tool==='cone')return{...base,type:'cone',spread:38,color:'primary',kf:[{t:0,pts:[d.a,d.b]}]};
+  if(d.tool==='rect')return{...base,type:'zone',opacity:.38,color:'danger',kf:[{t:0,pts:rectPts(d.a,d.b)}]}}
+function finishDraft(){const d=S.draft;S.draft=null;if(!d)return;
+  // drop a duplicate point produced by the double-click
+  const pts=d.pts.filter((p,i)=>i===0||d2(p,d.pts[i-1])>3);
+  if(d.type==='zone'&&pts.length>=3)addItem({type:'zone',opacity:.38,color:'danger',kf:[{t:S.outT,pts}]});
+  else if(d.type==='line'&&pts.length>=2)addItem({type:'line',color:'danger',kf:[{t:S.outT,pts}]});
+  else toast(d.type==='zone'?'区域至少需要 3 个点':'防线至少需要 2 个点');
+  setTool('select')}
+
+window.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();setPlaying(!S.playing);return}
+  if(k==='arrowleft'){seek(S.outT-1/30);return}if(k==='arrowright'){seek(S.outT+1/30);return}
+  if(k==='enter'&&S.draft){finishDraft();return}
+  if(k==='escape'){S.draft=null;S.drag=null;setTool('select');return}
+  if((k==='delete'||k==='backspace')&&S.sel){delItem(S.sel);return}
+  const m={v:'select',s:'spot',a:'pass',r:'run',b:'rect',z:'zone',c:'cone',l:'line',g:'ground'};if(m[k]&&!e.metaKey&&!e.ctrlKey)setTool(m[k])});
+
+/* ================= inspector ================= */
+function chipRow(cur,cb){return `<div class="chips">${ROLES.map(([r,n])=>`<button class="chip${cur===r?' on':''}" data-role="${r}"><span class="dot" style="background:${col(r)}"></span>${n}</button>`).join('')}</div>`}
+function renderPane(){const pane=$('#pane');const P=S.P;
+  if(S.tab==='ann'){const it=selItem();
+    if(!it){pane.innerHTML=`
+      <div class="sec"><h4>四步出片</h4><ol class="steps">
+        <li><span><b>节奏</b>：在「节奏」页给讲解点加慢放或定格</span></li>
+        <li><span><b>地面</b>：用「地面校准」把网格对齐禁区线，标注就会贴地</span></li>
+        <li><span><b>标注</b>：跟着解说词放光圈、箭头、区域；每个标注是时间轴上的一条</span></li>
+        <li><span><b>导出</b>：导出无声 MP4，进剪辑软件配解说</span></li></ol></div>
+      <div class="sec"><h4>解说词对照</h4><div class="note">
+        「注意这个人」→ <b>光圈</b> · 「他抬头看到了」→ <b>视野</b> · 「一脚直塞」→ <b>传球</b><br>
+        「同时他前插」→ <b>跑位</b> · 「这里一大片空地」→ <b>矩形区</b> · 「四后卫一条线」→ <b>防线</b></div></div>
+      <div class="sec"><h4>全部标注 · ${P.items.length}</h4><div class="list">${P.items.map(i=>`<div class="li click" data-sel="${i.id}"><span class="sw" style="background:${col(i.color)}"></span><span class="t">${TYPE_NAME[i.type]}${i.label?' · '+esc(i.label):''}</span><span class="m">${fmt(i.start)}</span></div>`).join('')||'<div class="note">还没有标注。选左侧工具在画面上绘制。</div>'}</div></div>`;
+      pane.querySelectorAll('[data-sel]').forEach(el=>el.onclick=()=>{S.sel=el.dataset.sel;const i=selItem();if(i&&(S.outT<i.start||S.outT>i.end))seek(i.start+.6);refreshUI()});return}
+    const T=it.type;let h=`<div class="sec"><div class="row" style="justify-content:space-between"><h4>${TYPE_NAME[T]}</h4><div class="row"><button class="btn sm ghost" id="iDup">复制</button><button class="btn sm ghost danger" id="iDel">删除</button></div></div></div>`;
+    if(T==='spot')h+=`<div class="sec"><h4>名字标签</h4><input class="field grow" id="iLabel" placeholder="例如 PEDRI 或 8号" value="${esc(it.label||'')}">
+      <div class="chips"><button class="chip${(it.labelStyle||'flag')==='flag'?' on':''}" data-ls="flag">旗标</button><button class="chip${it.labelStyle==='plain'?' on':''}" data-ls="plain">纯文字</button></div>
+      <div class="row"><label>头顶高度</label><input type="range" id="iLift" min="1" max="3" step=".05" value="${it.lift||1.9}"></div></div>`;
+    h+=`<div class="sec"><h4>颜色含义</h4>${chipRow(it.color)}</div>`;
+    h+=`<div class="sec"><h4>出现时间（成片）</h4>
+      <div class="row"><label>开始</label><input type="number" class="field" id="iStart" step=".1" value="${it.start.toFixed(2)}"><button class="btn sm ghost" data-now="start">设为当前</button></div>
+      <div class="row"><label>结束</label><input type="number" class="field" id="iEnd" step=".1" value="${it.end.toFixed(2)}"><button class="btn sm ghost" data-now="end">设为当前</button></div></div>`;
+    h+=`<div class="sec"><h4>外观</h4>`;
+    if(T==='spot')h+=`<div class="row"><label>光圈大小</label><input type="range" id="iSize" min=".5" max="2.2" step=".05" value="${it.size}"></div>
+      <label class="toggle"><input type="checkbox" id="iDim" ${it.dim?'checked':''}>周围压暗（聚焦）</label><label class="toggle"><input type="checkbox" id="iRing" ${it.ring!==false?'checked':''}>显示圆环</label>`;
+    if(T==='arrow')h+=`<div class="row"><label>弯曲</label><input type="range" id="iBend" min="-1" max="1" step=".02" value="${it.bend||0}"></div>
+      <div class="row"><label>粗细</label><input type="range" id="iWidth" min=".4" max="2" step=".05" value="${it.width||1}"></div>
+      <div class="row"><label>生长时长</label><input type="range" id="iGrow" min=".2" max="2.5" step=".05" value="${it.grow||.8}"></div>
+      <label class="toggle"><input type="checkbox" id="iDash" ${it.dashed?'checked':''}>虚线（跑位）</label>`;
+    if(T==='zone')h+=`<div class="row"><label>不透明度</label><input type="range" id="iOp" min=".1" max=".8" step=".02" value="${it.opacity??.38}"></div>`;
+    if(T==='cone')h+=`<div class="row"><label>张角</label><input type="range" id="iSpread" min="10" max="120" step="1" value="${it.spread||38}"></div>`;
+    h+=`</div>`;
+    h+=`<div class="sec"><h4>跟随 · ${it.kf.length} 个关键帧</h4><div class="note">打开下方「关键帧跟随」后，在不同时间拖动标注即可记录位置，中间自动补间。</div>
+      <div class="row"><button class="btn sm" id="iKey">在当前时间打关键帧</button><button class="btn sm ghost" id="iKeyDel">删除当前关键帧</button></div>
+      <div class="row"><button class="btn sm ghost" id="iKeyClr" ${it.kf.length<2?'disabled':''}>只保留当前位置</button></div>
+      ${T==='spot'&&S.src.kind==='video'?`<div class="row"><button class="btn sm" id="iTrack">自动跟踪到结束</button></div><div class="note">从当前帧开始逐帧匹配球员外形。遇到遮挡或镜头快速移动时，停下来手动修一下关键帧。</div>`:''}
+      ${T==='spot'&&S.src.kind==='demo'?`<div class="note">自动跟踪在载入你自己的视频后可用。</div>`:''}</div>`;
+    pane.innerHTML=h;
+    const bind=(id,ev,fn)=>{const el=$('#'+id);if(el)el.addEventListener(ev,fn)};
+    bind('iDel','click',()=>delItem(it.id));
+    bind('iDup','click',()=>{const c=JSON.parse(JSON.stringify(it));c.id=uid();c.kf.forEach(k=>k.pts=k.pts.map(p=>[p[0]+20,p[1]+20]));S.P.items.push(c);S.sel=c.id;commit()});
+    bind('iLabel','input',e=>{it.label=e.target.value;commit(false)});
+    bind('iLift','input',e=>{it.lift=+e.target.value;commit(false)});
+    bind('iSize','input',e=>{it.size=+e.target.value;commit(false)});
+    bind('iDim','change',e=>{it.dim=e.target.checked;commit(false)});
+    bind('iRing','change',e=>{it.ring=e.target.checked;commit(false)});
+    bind('iBend','input',e=>{it.bend=+e.target.value;commit(false)});
+    bind('iWidth','input',e=>{it.width=+e.target.value;commit(false)});
+    bind('iGrow','input',e=>{it.grow=+e.target.value;commit(false)});
+    bind('iDash','change',e=>{it.dashed=e.target.checked;commit(false)});
+    bind('iOp','input',e=>{it.opacity=+e.target.value;commit(false)});
+    bind('iSpread','input',e=>{it.spread=+e.target.value;commit(false)});
+    bind('iStart','change',e=>{it.start=clamp(+e.target.value,0,it.end-.2);commit()});
+    bind('iEnd','change',e=>{it.end=clamp(+e.target.value,it.start+.2,total());commit()});
+    pane.querySelectorAll('[data-now]').forEach(b=>b.onclick=()=>{if(b.dataset.now==='start')it.start=Math.min(S.outT,it.end-.2);else it.end=Math.max(S.outT,it.start+.2);commit()});
+    pane.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{it.color=b.dataset.role;commit()});
+    pane.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{it.labelStyle=b.dataset.ls;commit()});
+    bind('iKey','click',()=>{const pts=ptsAt(it,S.outT).map(p=>p.slice());const f=S.follow;S.follow=true;setPts(it,pts);S.follow=f;commit();toast('已在 '+fmt(S.outT)+' 打关键帧')});
+    bind('iKeyDel','click',()=>{if(it.kf.length<2){toast('至少保留一个关键帧');return}const i=it.kf.findIndex(k=>Math.abs(k.t-S.outT)<1/60);if(i<0){toast('当前时间没有关键帧');return}it.kf.splice(i,1);commit()});
+    bind('iKeyClr','click',()=>{it.kf=[{t:S.outT,pts:ptsAt(it,S.outT).map(p=>p.slice())}];commit()});
+    bind('iTrack','click',()=>autoTrack(it));
+    return}
+  if(S.tab==='rhythm'){const e=P.edit;
+    pane.innerHTML=`
+    <div class="sec"><h4>一键讲解点</h4><div class="note">在当前画面前后各慢放一段，中间定格，用来停下讲战术。</div>
+      <div class="row"><label>定格</label><input type="number" class="field" id="rFzQ" value="3" step=".5" min=".5">秒</div>
+      <button class="btn primary" id="rQuick">在当前画面加讲解点</button></div>
+    <div class="sec"><h4>定格</h4><div class="row"><label>时长</label><input type="number" class="field" id="rFz" value="2" step=".5" min=".2">秒<button class="btn sm" id="rFzAdd">在这里定格</button></div></div>
+    <div class="sec"><h4>慢放区间</h4>
+      <div class="row"><label>速度</label><select class="field" id="rRate">${[.5,.4,.3,.25,.2].map(r=>`<option value="${r}" ${r===.3?'selected':''}>${r}×</option>`).join('')}</select></div>
+      <div class="row"><button class="btn sm" id="rSlA">${S.slowA!=null?'起点 '+S.slowA.toFixed(2)+'s ✓':'从这里开始'}</button><button class="btn sm" id="rSlB" ${S.slowA==null?'disabled':''}>到这里结束</button></div></div>
+    <div class="sec"><h4>片段范围（原片时间）</h4>
+      <div class="row"><label>入点</label><span class="kv">${e.in.toFixed(2)}s</span><button class="btn sm ghost" id="rIn">设为当前</button></div>
+      <div class="row"><label>出点</label><span class="kv">${e.out.toFixed(2)}s</span><button class="btn sm ghost" id="rOut">设为当前</button><button class="btn sm ghost" id="rReset">恢复全片</button></div></div>
+    <div class="sec"><h4>已有节奏</h4><div class="list">${[...e.slows.map(s=>({k:'s',o:s,txt:`慢放 ${s.rate}× · ${s.a.toFixed(2)}–${s.b.toFixed(2)}s`})),...e.freezes.map(f=>({k:'f',o:f,txt:`定格 ${f.dur}s · 于 ${f.t.toFixed(2)}s`}))]
+      .map(x=>`<div class="li"><span class="sw" style="background:${x.k==='s'?'#3ea8ff':'#ffe14d'}"></span><span class="t">${x.txt}</span><button data-rm="${x.o.id}" aria-label="删除">✕</button></div>`).join('')||'<div class="note">还没有慢放或定格。</div>'}</div></div>
+    <div class="note">改动节奏时，已放好的标注会跟着原片画面自动挪位。建议先定节奏，再做标注。</div>`;
+    const curSrc=()=>srcAt(S.outT);
+    $('#rQuick').onclick=()=>{const s=curSrc(),d=+$('#rFzQ').value||3;changeEdit(e=>{e.slows.push({id:uid(),a:Math.max(e.in,s-1.2),b:Math.min(e.out,s+1.5),rate:.35});e.freezes.push({id:uid(),t:s,dur:d})});toast('已加讲解点：慢放 0.35× 加定格 '+d+' 秒')};
+    $('#rFzAdd').onclick=()=>{const s=curSrc(),d=+$('#rFz').value||2;changeEdit(e=>e.freezes.push({id:uid(),t:s,dur:d}))};
+    $('#rSlA').onclick=()=>{S.slowA=curSrc();renderPane()};
+    $('#rSlB').onclick=()=>{let a=S.slowA,b=curSrc();if(b<a)[a,b]=[b,a];if(b-a<.1){toast('慢放区间太短');return}const r=+$('#rRate').value;S.slowA=null;
+      changeEdit(e=>{e.slows=e.slows.filter(s=>s.b<=a||s.a>=b);e.slows.push({id:uid(),a,b,rate:r})})};
+    $('#rIn').onclick=()=>{const s=curSrc();if(s>=P.edit.out-.2)return;changeEdit(e=>e.in=s)};
+    $('#rOut').onclick=()=>{const s=curSrc();if(s<=P.edit.in+.2)return;changeEdit(e=>e.out=s)};
+    $('#rReset').onclick=()=>changeEdit(e=>{e.in=0;e.out=P.duration});
+    pane.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>changeEdit(e=>{e.slows=e.slows.filter(s=>s.id!==b.dataset.rm);e.freezes=e.freezes.filter(s=>s.id!==b.dataset.rm)}));
+    return}
+  if(S.tab==='style'){const st=P.style,g=P.ground;
+    pane.innerHTML=`
+    <div class="sec"><h4>配色方案</h4><div class="preset">${Object.entries(PALETTES).map(([k,v])=>`<button data-pal="${k}" class="${st.preset===k?'on':''}"><span class="bar">${ROLES.map(([r])=>`<i style="background:${v.c[r]}"></i>`).join('')}</span>${v.name}</button>`).join('')}</div></div>
+    <div class="sec"><h4>颜色含义（全片统一）</h4>${ROLES.map(([r,n])=>`<div class="row"><input type="color" data-col="${r}" value="${st.colors[r]}"><span>${n}</span><span class="kv" style="margin-left:auto">${st.colors[r]}</span></div>`).join('')}
+      <div class="note">固定每种颜色的意思，观众看几期就能形成条件反射。</div></div>
+    <div class="sec"><h4>标注整体大小</h4><div class="row"><input type="range" id="sScale" min=".6" max="1.8" step=".05" value="${st.scale}"><span class="kv">${st.scale.toFixed(2)}×</span></div></div>
+    <div class="sec"><h4>地面透视</h4><div class="note">选「地面校准」工具，把四个角拖到球场上一个已知矩形的四角，再选对应的尺寸。</div>
+      <select class="field" id="sGP">${GROUND_PRESETS.map(p=>`<option value="${p[0]}" ${g.preset===p[0]?'selected':''}>${p[1]}</option>`).join('')}<option value="custom" ${g.preset==='custom'?'selected':''}>自定义</option></select>
+      <div class="row"><label>宽 (米)</label><input type="number" class="field" id="sGW" value="${g.w}" step=".1"><label style="min-width:auto">深</label><input type="number" class="field" id="sGD" value="${g.d}" step=".1"></div>
+      <button class="btn sm" id="sGT">${S.tool==='ground'?'完成校准':'开始校准'}</button></div>`;
+    pane.querySelectorAll('[data-pal]').forEach(b=>b.onclick=()=>{st.preset=b.dataset.pal;st.colors={...PALETTES[b.dataset.pal].c};applyAccent();commit()});
+    pane.querySelectorAll('[data-col]').forEach(i=>i.oninput=()=>{st.colors[i.dataset.col]=i.value;st.preset='custom';applyAccent();commit(false)});
+    $('#sScale').oninput=e=>{st.scale=+e.target.value;e.target.nextElementSibling.textContent=st.scale.toFixed(2)+'×';commit(false)};
+    $('#sGP').onchange=e=>{const p=GROUND_PRESETS.find(x=>x[0]===e.target.value);g.preset=e.target.value;if(p){g.w=p[2];g.d=p[3]}updateGround();commit()};
+    $('#sGW').onchange=e=>{g.w=+e.target.value||20;g.preset='custom';updateGround();commit()};
+    $('#sGD').onchange=e=>{g.d=+e.target.value||20;g.preset='custom';updateGround();commit()};
+    $('#sGT').onclick=()=>{setTool(S.tool==='ground'?'select':'ground');renderPane()};
+  }}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function focusLabel(){S.tab='ann';refreshUI();setTimeout(()=>{const el=$('#iLabel');if(el)el.focus()},30)}
+function applyAccent(){document.documentElement.style.setProperty('--accent',S.P.style.colors.primary)}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));renderPane()});
+
+/* ================= timeline ================= */
+const LBL=118;
+function laneW(){const b=$('#tlbody');return Math.max(50,b.clientWidth-LBL)}
+function tlX(t){return LBL+t/Math.max(.001,total())*laneW()}
+function xT(x){return clamp((x-LBL)/laneW()*total(),0,total())}
+function renderTimeline(){const body=$('#tlbody');const T=total();const W=laneW();
+  let ticks='';const step=T>60?10:T>20?2:T>8?1:.5;for(let t=0;t<=T+1e-6;t+=step){ticks+=`<div class="tick" style="left:${t/T*W}px">${t>=60?fmt(t).slice(0,5):t.toFixed(step<1?1:0)+'s'}</div>`;
+    for(let m=1;m<4;m++){const tm=t+step*m/4;if(tm<T)ticks+=`<div class="tick minor" style="left:${tm/T*W}px"></div>`}}
+  const pcs=S.pieces.filter(p=>p.rate!==1).map(p=>`<div class="pc ${p.rate===0?'freeze':'slow'}" style="left:${p.o0/T*W}px;width:${Math.max(2,p.dur/T*W)}px">${p.rate===0?'定格 '+p.dur+'s':p.rate+'×'}</div>`).join('');
+  let h=`<div class="lane ruler"><div class="nm">时间</div><div class="tr" id="ruler">${ticks}</div></div>
+    <div class="lane"><div class="nm">节奏</div><div class="tr">${pcs}</div></div>`;
+  if(!S.P.items.length)h+=`<div class="empty-lane">标注会按出现时间排在这里，拖动两端可调整时长</div>`;
+  S.P.items.forEach(it=>{const c=col(it.color);const x=it.start/T*W,w=Math.max(6,(it.end-it.start)/T*W);
+    h+=`<div class="lane${it.id===S.sel?' sel':''}" data-id="${it.id}"><div class="nm" data-pick="${it.id}"><span class="sw" style="background:${c}"></span>${TYPE_NAME[it.type]}${it.label?' · '+esc(it.label):''}</div>
+      <div class="tr"><div class="tbar${it.id===S.sel?' sel':''}" data-bar="${it.id}" style="left:${x}px;width:${w}px;background:${hexA(c,.32)};border:1px solid ${hexA(c,.8)}">
+      <div class="h l" data-h="l"></div><div class="h r" data-h="r"></div>
+      ${it.kf.length>1?it.kf.map(k=>`<div class="kfm" style="left:${(k.t-it.start)/T*W}px"></div>`).join(''):''}</div></div></div>`});
+  h+=`<div class="ph" id="ph"></div>`;body.innerHTML=h;updateClock();
+  const ruler=$('#ruler');ruler.onpointerdown=e=>{setPlaying(false);ruler.setPointerCapture(e.pointerId);const r=ruler.getBoundingClientRect();const f=ev=>seek((ev.clientX-r.left)/r.width*total());f(e);ruler.onpointermove=f;ruler.onpointerup=()=>{ruler.onpointermove=null}};
+  body.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{S.sel=el.dataset.pick;S.tab='ann';refreshUI()});
+  body.querySelectorAll('[data-bar]').forEach(el=>el.onpointerdown=e=>{e.stopPropagation();const it=S.P.items.find(i=>i.id===el.dataset.bar);S.sel=it.id;
+    const mode=e.target.dataset.h||'m';const x0=e.clientX,s0=it.start,e0=it.end,kf0=it.kf.map(k=>k.t);const pxT=total()/laneW();el.setPointerCapture(e.pointerId);
+    el.onpointermove=ev=>{const dt=(ev.clientX-x0)*pxT;
+      if(mode==='m'){const d=clamp(dt,-s0,total()-e0);it.start=s0+d;it.end=e0+d;it.kf.forEach((k,i)=>k.t=kf0[i]+d)}
+      else if(mode==='l')it.start=clamp(s0+dt,0,it.end-.2);else it.end=clamp(e0+dt,it.start+.2,total());
+      el.style.left=it.start/total()*laneW()+'px';el.style.width=Math.max(6,(it.end-it.start)/total()*laneW())+'px'};
+    el.onpointerup=ev=>{el.onpointermove=null;if(Math.abs(ev.clientX-x0)<3&&mode==='m'&&(S.outT<it.start||S.outT>it.end))seek(it.start+.6);commit()}});
+}
+new ResizeObserver(()=>renderTimeline()).observe($('#tlbody'));
+
+/* ================= commit / persistence ================= */
+function refreshUI(){renderPane();renderTimeline()}
+let saveT=0;
+function commit(full=true){if(full)refreshUI();else renderTimeline();clearTimeout(saveT);saveT=setTimeout(()=>{try{if(S.src.kind==='video')localStorage.setItem('tls:'+S.P.videoName,JSON.stringify(S.P))}catch(e){}},400)}
+
+function loadProject(P,{silent}={}){S.P=P;updateGround();S.pieces=buildPieces(P);S.sel=null;S.outT=0;applyAccent();refreshUI();updateClock();if(!silent)toast('工程已载入')}
+
+/* demo project */
+function demoProject(){const P=blankProject(720,1280,DEMO.DUR);P.videoName=null;
+  // calibrate ground to the procedural camera: a 20×20 m square on the pitch
+  const q=[[55,25],[75,25],[75,45],[55,45]].map(g=>DEMO.P(g));P.ground={preset:'sq20',w:20,d:20,quad:q};
+  P.edit={in:0,out:8,slows:[{id:uid(),a:1.6,b:4.4,rate:.4}],freezes:[{id:uid(),t:2.4,dur:3.2}]};
+  S.P=P;updateGround();S.pieces=buildPieces(P);
+  const fz=S.pieces.find(p=>p.rate===0);const tf=fz.o0;
+  const track=(i,t0,t1)=>{const kf=[];for(let t=t0;t<=t1+1e-6;t+=.25){kf.push({t,pts:[DEMO.feet(i,srcAt(t))]})}return kf};
+  const T=S.pieces.total;
+  P.items=[
+    {id:uid(),type:'spot',label:'8号 中场',color:'primary',size:1,dim:true,ring:true,lift:1.9,start:.6,end:tf+fz.dur+1.6,kf:track(0,.6,tf+fz.dur+1.6)},
+    {id:uid(),type:'cone',color:'primary',spread:34,start:tf+.3,end:tf+fz.dur,kf:[{t:tf,pts:[DEMO.feet(0,2.4),DEMO.P([76,24])]}]},
+    {id:uid(),type:'line',color:'danger',start:tf+.6,end:tf+fz.dur+.4,kf:[{t:tf,pts:[DEMO.feet(6,2.4),DEMO.feet(4,2.4),DEMO.feet(5,2.4)]}]},
+    {id:uid(),type:'zone',color:'danger',opacity:.34,start:tf+1.2,end:tf+fz.dur+.3,kf:[{t:tf,pts:[[72,18],[80,18],[80,27],[72,27]].map(DEMO.P)}]},
+    {id:uid(),type:'arrow',color:'run',dashed:true,bend:-.15,width:.85,grow:.9,start:tf+1.8,end:tf+fz.dur+1.4,kf:[{t:tf,pts:[DEMO.feet(1,2.4),DEMO.P([78.5,29])]}]},
+    {id:uid(),type:'arrow',color:'primary',dashed:false,bend:.25,width:1,grow:.9,start:tf+2.3,end:tf+fz.dur+1.6,kf:[{t:tf,pts:[DEMO.feet(0,2.4),DEMO.P([78.5,29.6])]}]},
+    {id:uid(),type:'spot',label:'11号 边锋',color:'run',size:.9,dim:false,ring:true,lift:1.9,start:tf+fz.dur+.9,end:T-.2,kf:track(1,tf+fz.dur+.9,T-.2)},
+  ];
+  return P}
+
+/* ================= file IO ================= */
+async function saveFile(name,data){
+  try{if(window.claude&&window.claude.use){const dl=await window.claude.use('downloads');if(dl){await dl.save({filename:name,data});return true}}}catch(e){if(e&&e.code==='declined')return false;console.warn(e)}
+  const blob=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return true}
+function openVideo(file){if(!file||!file.type.startsWith('video')){toast('请选择视频文件');return}
+  if(S.src.url)URL.revokeObjectURL(S.src.url);const url=URL.createObjectURL(file);S.src={kind:'video',url};video.src=url;
+  video.onloadedmetadata=()=>{let w=video.videoWidth,h=video.videoHeight;let dur=video.duration;if(!isFinite(dur)||!dur)dur=video.seekable.length?video.seekable.end(0):10;if(!w||!h){toast('无法读取这个视频，试试 MP4 (H.264) 格式');return}
+    let P=null;try{const s=localStorage.getItem('tls:'+file.name);if(s){P=JSON.parse(s);if(P.videoW!==w||P.videoH!==h)P=null}}catch(e){}
+    if(!P){P=blankProject(w,h,dur);P.videoName=file.name;P.style=JSON.parse(JSON.stringify(S.P.style))}
+    loadProject(P,{silent:true});$('#vname').textContent=file.name;toast(P.items.length?'已恢复上次的标注':'视频已载入：先在「节奏」页设置慢放和定格');S.tab='rhythm';document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab==='rhythm'));renderPane()};
+  video.onerror=()=>toast('浏览器无法解码这个视频，换成 MP4 (H.264) 再试',3500)}
+$('#bOpen').onclick=()=>$('#fVideo').click();
+$('#fVideo').onchange=e=>{openVideo(e.target.files[0]);e.target.value=''};
+$('#bDemo').onclick=()=>{S.src={kind:'demo'};video.removeAttribute('src');loadProject(demoProject(),{silent:true});$('#vname').textContent='示例场景';toast('已载入示例')};
+$('#bSave').onclick=async()=>{const name=(S.P.videoName||'示例').replace(/\.[^.]+$/,'')+'-标注工程.json';if(await saveFile(name,JSON.stringify(S.P,null,1)))toast('工程已保存')};
+$('#bLoad').onclick=()=>$('#fProj').click();
+$('#fProj').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const P=JSON.parse(await f.text());if(!P.items||!P.edit)throw 0;
+  if(S.src.kind==='video'&&(P.videoW!==S.P.videoW||P.videoH!==S.P.videoH))toast('提示：工程的分辨率和当前视频不同',3000);
+  if(S.src.kind==='demo'&&P.videoName){toast('请先打开工程对应的视频：'+P.videoName,3500)}
+  P.duration=S.P.duration;loadProject(P)}catch(err){toast('这不是有效的工程文件')}};
+const stage=$('#stage');
+stage.addEventListener('dragover',e=>{e.preventDefault();$('#drop').hidden=false});
+stage.addEventListener('dragleave',e=>{if(!stage.contains(e.relatedTarget))$('#drop').hidden=true});
+stage.addEventListener('drop',e=>{e.preventDefault();$('#drop').hidden=true;const f=e.dataTransfer.files[0];if(f)openVideo(f)});
+
+/* ================= seeking helper ================= */
+function seekVideo(t){return new Promise(res=>{let tries=0;
+  const go=()=>{if(Math.abs(video.currentTime-t)<.01&&video.readyState>=2&&!video.seeking){settle();return}
+    video.addEventListener('seeked',onS,{once:true});video.currentTime=t};
+  const onS=()=>{if(Math.abs(video.currentTime-t)>.02&&++tries<5){go();return}settle()};
+  const settle=()=>{let ok=false;const fin=()=>{if(!ok){ok=true;res()}};if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(()=>setTimeout(fin,0));setTimeout(fin,250)};
+  go();setTimeout(res,3000)})}
+
+/* ================= auto tracking ================= */
+async function autoTrack(it){if(S.src.kind!=='video')return;setPlaying(false);S.busy=true;
+  const t0=clamp(S.outT,it.start,it.end),t1=it.end;const p0=ptsAt(it,t0)[0];const L=localAff(p0);const k=L?L.k:8;
+  const pw=Math.round(clamp(k*.85,9,60)),ph=Math.round(clamp(k*2.0,16,130));
+  const W=S.P.videoW,H=S.P.videoH;const oc=document.createElement('canvas');oc.width=W;oc.height=H;const oc2=oc.getContext('2d',{willReadFrequently:true});
+  const grab=(x,y,w,h)=>{x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);return{d:oc2.getImageData(x,y,w,h).data,x,y,w,h}};
+  const dlg=modal('自动跟踪中','<div class="prog"><i id="mp"></i></div><div class="note" id="mt">正在逐帧匹配…</div>',true);
+  let cancel=false;dlg.onCancel=()=>cancel=true;
+  await seekVideo(srcAt(t0));oc2.drawImage(video,0,0,W,H);
+  let pos=p0.slice(),vel=[0,0];const box=p=>[Math.round(clamp(p[0]-pw/2,0,W-pw)),Math.round(clamp(p[1]-ph*.92,0,H-ph))];
+  // template = RGB patch over the player's body; weight = how different each pixel is from the grass (median colour)
+  let tpl,wt,wsum;const mkT=(b)=>{const g=grab(b[0],b[1],pw,ph).d;const n=pw*ph;tpl=new Float32Array(n*3);
+    for(let i=0;i<n;i++){tpl[i*3]=g[i*4];tpl[i*3+1]=g[i*4+1];tpl[i*3+2]=g[i*4+2]}
+    const med=[0,1,2].map(c=>{const a=[];for(let i=0;i<n;i++)a.push(tpl[i*3+c]);a.sort((x,y)=>x-y);return a[n>>1]});
+    wt=new Float32Array(n);wsum=0;for(let i=0;i<n;i++){const d=Math.abs(tpl[i*3]-med[0])+Math.abs(tpl[i*3+1]-med[1])+Math.abs(tpl[i*3+2]-med[2]);const R_=tpl[i*3],G_=tpl[i*3+1],B_=tpl[i*3+2],mx=Math.max(R_,G_,B_),mn=Math.min(R_,G_,B_);const lineLike=mn>140&&mx-mn<45;wt[i]=(Math.min(1,d/90)+.04)*(lineLike?.12:1);wsum+=wt[i]}};
+  mkT(box(pos));
+  const kf=it.kf.filter(f=>f.t<t0-1e-3);kf.push({t:t0,pts:[pos.slice()]});
+  let prevS=srcAt(t0);const step=1/15;
+  for(let t=t0+step;t<=t1+1e-6&&!cancel;t+=step){const s=srcAt(t);
+    if(Math.abs(s-prevS)>1e-4){await seekVideo(s);oc2.drawImage(video,0,0,W,H);
+      const fr=clamp(Math.abs(s-prevS)*30,1,4);const R=Math.round(clamp(k*.45*fr+4,6,60));
+      const pred=[pos[0]+vel[0],pos[1]+vel[1]];const b=box(pred);
+      const sx=Math.round(clamp(b[0]-R,0,W-pw-1)),sy=Math.round(clamp(b[1]-R,0,H-ph-1)),sw=Math.round(Math.min(W-sx,pw+2*R)),sh=Math.round(Math.min(H-sy,ph+2*R));
+      const reg=grab(sx,sy,sw,sh).d;let best=1e18,bx=b[0]-sx,by=b[1]-sy;
+      for(let oy=0;oy+ph<=sh;oy++)for(let ox=0;ox+pw<=sw;ox++){
+        const dx=ox-(b[0]-sx),dy=oy-(b[1]-sy);let sum=(dx*dx+dy*dy)*.6*wsum/(R*R+1);
+        for(let y=0;y<ph;y+=2){const ro=((oy+y)*sw+ox)*4,to=y*pw;for(let x=0;x<pw;x+=2){const i=to+x,r=ro+x*4;sum+=wt[i]*(Math.abs(reg[r]-tpl[i*3])+Math.abs(reg[r+1]-tpl[i*3+1])+Math.abs(reg[r+2]-tpl[i*3+2]))}if(sum>best)break}
+        if(sum<best){best=sum;bx=ox;by=oy}}
+      const nb=[sx+bx,sy+by];const np=[pred[0]+(nb[0]-b[0]),pred[1]+(nb[1]-b[1])];
+      vel=[lerp(vel[0],np[0]-pos[0],.5),lerp(vel[1],np[1]-pos[1],.5)];pos=np;
+      // refresh the template slowly so pose changes are followed
+      const old={tpl,wt};mkT(box(pos));for(let i=0;i<tpl.length;i++)tpl[i]=old.tpl[i]*.7+tpl[i]*.3;
+      prevS=s}
+    kf.push({t,pts:[pos.slice()]});
+    $('#mp').style.width=((t-t0)/(t1-t0)*100)+'%';$('#mt').textContent=`已跟踪到 ${fmt(t)} / ${fmt(t1)}`;S.outT=t;
+    await new Promise(r=>setTimeout(r,0))}
+  it.kf=kf.filter((f,i)=>i===0||i===kf.length-1||Math.round((f.t-t0)/step)%3===0);
+  dlg.close();S.busy=false;S.outT=t0;commit();toast(cancel?'已停止，已保留跟踪到的部分':'跟踪完成，共 '+it.kf.length+' 个关键帧')}
+
+/* ================= modal ================= */
+function modal(title,html,cancelable){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="dlg" role="dialog" aria-modal="true"><h3>${title}</h3>${html}${cancelable?'<div class="row" style="justify-content:flex-end"><button class="btn" id="mCancel">停止</button></div>':''}</div>`;
+  document.body.appendChild(m);const o={close:()=>m.remove(),el:m,onCancel:null};const c=m.querySelector('#mCancel');if(c)c.onclick=()=>o.onCancel&&o.onCancel();return o}
+
+/* ================= export ================= */
+$('#bExport').onclick=()=>{const v=$('#sRes').value;S.exportScale=v==='hd'?Math.max(1,1080/Math.min(S.P.videoW,S.P.videoH)):1;exportMP4()};
+async function exportMP4(){
+  if(typeof VideoEncoder==='undefined'){toast('当前浏览器不支持导出，请用最新版 Chrome 或 Edge',4000);return}
+  if(typeof Mp4Muxer==='undefined'){toast('导出组件没有加载，检查网络后刷新页面',4000);return}
+  setPlaying(false);S.busy=true;const sel=S.sel;S.sel=null;const tool=S.tool;S.tool='select';
+  const XS=S.exportScale||1;const W=Math.round(S.P.videoW*XS)&~1,H=Math.round(S.P.videoH*XS)&~1,FPS=30,T=total(),N=Math.max(1,Math.round(T*FPS));
+  const codecs=[['avc1.640028','avc'],['avc1.4d0028','avc'],['avc1.42e028','avc'],['avc1.42e01f','avc'],['vp09.00.40.08','vp9']];let cfg=null,kind=null;
+  for(const [c,k] of codecs){const t={codec:c,width:W,height:H,bitrate:Math.round(Math.min(W*H*FPS*.16,24e6)),framerate:FPS};if(k==='avc')t.avc={format:'avc'};
+    try{const s=await VideoEncoder.isConfigSupported(t);if(s.supported){cfg=t;kind=k;break}}catch(e){}}
+  if(!cfg){S.busy=false;S.sel=sel;S.tool=tool;toast('浏览器没有可用的视频编码器',4000);return}
+  const dlg=modal('正在导出 MP4',`<div class="prog"><i id="mp"></i></div><div class="note" id="mt">准备中…</div>`,true);let cancel=false;dlg.onCancel=()=>cancel=true;
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:kind,width:W,height:H,frameRate:FPS},fastStart:'in-memory'});
+  let err=null;const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>err=e});enc.configure(cfg);
+  const oc=document.createElement('canvas');oc.width=W;oc.height=H;const c=oc.getContext('2d');
+  let lastS=-1;
+  try{for(let i=0;i<N&&!cancel&&!err;i++){const t=i/FPS;const s=srcAt(t);
+      if(S.src.kind==='video'&&Math.abs(s-lastS)>1e-4){await seekVideo(s);lastS=s}
+      RS=XS;c.setTransform(XS,0,0,XS,0,0);drawSource(c,t);drawAnnotations(c,t);RS=1;c.setTransform(1,0,0,1,0,0);
+      const vf=new VideoFrame(oc,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(vf,{keyFrame:i%60===0});vf.close();
+      while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,2));
+      if(i%5===0){$('#mp').style.width=(i/N*100)+'%';$('#mt').textContent=`第 ${i} / ${N} 帧 · ${fmt(t)}`;S.outT=t;await new Promise(r=>setTimeout(r,0))}}
+    if(err)throw err;
+    if(cancel){enc.close();dlg.close();toast('已取消导出');return}
+    await enc.flush();muxer.finalize();const buf=muxer.target.buffer;
+    $('#mt').textContent='编码完成，正在保存…';$('#mp').style.width='100%';
+    const name=(S.P.videoName||'示例').replace(/\.[^.]+$/,'')+'-标注.mp4';
+    dlg.close();const ok=await saveFile(name,new Blob([buf],{type:'video/mp4'}));
+    if(ok)toast(kind==='vp9'?'已导出（VP9 编码，若剪辑软件打不开请用 Chrome 导出 H.264）':'已导出 '+name,3500)}
+  catch(e){console.error(e);dlg.close();toast('导出失败：'+(e.message||e),4000)}
+  finally{RS=1;S.busy=false;S.sel=sel;S.tool=tool;S.outT=0}}
+
+/* ================= boot ================= */
+$('#bPlay').onclick=()=>setPlaying(!S.playing);
+$('#bPrev').onclick=()=>{setPlaying(false);seek(S.outT-1/30)};
+$('#bNext').onclick=()=>{setPlaying(false);seek(S.outT+1/30)};
+$('#cFollow').onchange=e=>{S.follow=e.target.checked;toast(S.follow?'关键帧跟随已开：在不同时间拖动标注会记录位置':'关键帧跟随已关：拖动会整体平移标注')};
+buildRail();setTool('select');
+loadProject(demoProject(),{silent:true});S.outT=4.2;updateClock();
+document.fonts&&document.fonts.ready.then(()=>{S.dirty=true});
+requestAnimationFrame(frame);
+</script>
