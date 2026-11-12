@@ -27,7 +27,7 @@ description: 视频动效模仿（NEO 战术推演剪辑）。用户给一段参
 | `track_feet.py` | 逐帧跟踪球员脚下位置（慢镜头光圈用） |
 | `track_pixels.py` | 无法标定的镜头：以参考帧像素为坐标做画面跟踪 |
 | `pitch_coords.py` | 标定帧像素 → 球场坐标；`--detect` 列出自动检测到的球员 |
-| `slowmo.sh` | 慢放段 90fps 插帧 |
+| `slowmo.sh` | （已停用：用户要求不补帧，慢放直接用原片帧拉长） |
 | `sfx.py` | 合成音效（无版权）并混进口播，口播时自动压低 |
 | `render.mjs` | 逐帧渲染成片 / 输出检查用截图 |
 | `lib/engine.js` `lib/footage.js` `lib/edit.js` | 渲染引擎（图元、定格、原片、跟踪、音效事件） |
@@ -78,7 +78,7 @@ python3 scripts/track_clip.py <项目> r2b K2.json 43.6 41.5            # 往前
 - `play`：原片（可带 `ramp` 变速做慢放、`track` 让图元贴地、`shots` 标起脚/入网给音效、`blackOut` 结尾黑屏、`cutFlash` 切入白闪）
 - `freeze`：定格（`view` 推拉关键帧、`items` 图元、`clock` 角标比赛时间）
 
-所有段落时长之和 = 口播时长（检查：`node -e` 累加 `dur`）。慢放段先跑 `slowmo.sh`，并在脚本 `slow` 里登记。
+所有段落时长之和 = 口播时长（检查：`node -e` 累加 `dur`）。**不补帧**：`slow: []`，慢放直接用原片帧拉长。
 
 写之前先做**节奏规划**：按口播逐句决定用正常原片、慢放还是定格，统计三者占比，落在 `references/style-guide.md` 的区间内（定格 15–25%、慢放 30–50%、原片 30–50%），结尾升华用完整进球配合。
 

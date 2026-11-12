@@ -37,7 +37,7 @@ export function buildScript(D) {
       line1: '布斯克茨这脚“停球”', line2: '凭什么是史上最嚣张助攻？',
       at: 0.0, line1At: 0.06, line2At: 0.3, top: 760, scale: 0.78, out: 3.6,
     },
-    slow: [{ dir: 'slowM', start: 1.5, fps: 90, count: 922 }],
+    slow: [],   // 用户要求：不补帧，慢放直接用原片帧拉长
     tracks: D.tracks,
     subtitles: D.vo.map((v) => ({ at: v.start + 0.4, end: v.end + 0.4, text: v.text })),
     segments: [
@@ -71,9 +71,9 @@ export function buildScript(D) {
         view: [[0, 760, 520, 1.0], [0.7, 640, 520, 1.4], [1.6, 520, 540, 1.4], [2.6, 760, 520, 1.0]],
         items: [
           ring(px(5.4, 630, 514), 'lime', 0.1),
-          tag(5.4, 760, 380, '布斯克茨 · 把球踩死', 0.3, 'lime'),
+          tag(5.4, 960, 330, '布斯克茨 · 把球踩死', 0.3, 'lime', { fixed: true }),
           run([px(5.4, 640, 510), px(5.4, 800, 460)], 'lime', 0.9),
-          tag(5.4, 900, 420, '撤开 · 像局外人看戏', 1.1, 'lime'),
+          tag(5.4, 960, 430, '撤开 · 像局外人看戏', 1.1, 'lime', { fixed: true }),
           ring(px(5.4, 301, 568), 'lime', 1.5),
         ],
       },
@@ -103,10 +103,10 @@ export function buildScript(D) {
         ballMove: [[0, 22.1, -5.9], [3.2, 22.1, -5.9], [3.5, 23.4, -5.4], [3.9, 24.7, -4.8], [4.3, 26.0, -4.2], [4.7, 27.6, -3.4], [5.4, 27.6, -3.4], [5.7, 22.1, -5.9]],
         items: [
           { type: 'footring', center: 'messi', r: 0.8, color: 'lime', at: 0.7, dur: 0.3 },
-          { type: 'label', anchor: [24.8, -7.4], text: '迪亚拉 · 阿韦洛亚 提前落位', color: 'red', at: 1.3, dy: 150, dx: 0, until: 2.6 },
+          { type: 'label', anchor: [24.8, -7.4], text: '迪亚拉 · 阿韦洛亚 提前落位', color: 'red', at: 1.3, dy: 260, dx: 0, until: 2.6, fixed: true },
           { type: 'zone', points: [[23.3, -7.9], [26.4, -5.6], [26.0, -3.6], [23.0, -5.0]], color: 'red', fill: 0.2, at: 2.2, dur: 0.3, until: 3.4 },
-          { type: 'label', anchor: [25, -5.5], text: '重心下沉 · 关门绞杀', color: 'red', at: 2.3, dy: 110, dx: 40, until: 3.3 },
-          { type: 'label', anchor: 'messi', text: '极小步幅 · 连续触球', color: 'lime', at: 3.6, dy: 150, dx: 60, until: 5.5 },
+          { type: 'label', anchor: [25, -5.5], text: '重心下沉 · 关门绞杀', color: 'red', at: 2.3, dy: 260, dx: 0, until: 3.3, fixed: true },
+          { type: 'label', anchor: 'messi', text: '极小步幅 · 连续触球', color: 'lime', at: 3.6, dy: 260, dx: 0, until: 5.5, fixed: true },
         ],
       },
       // 21.6–25.8 慢放（回到同一镜头）：梅西步频撕裂防守 —— 光圈 + 轨迹 + 两名防守者光圈
@@ -125,8 +125,8 @@ export function buildScript(D) {
         items: [
           ring(px(7.8, 1216, 376), 'lime', 0.1), ring(px(7.8, 1346, 279), 'red', 0.2),
           run([px(7.8, 1346, 279), px(7.8, 1290, 330)], 'red', 0.5),
-          tag(7.8, 1420, 250, '迪亚拉 · 伸脚踏空', 0.7, 'red'),
-          tag(7.8, 1100, 300, '节奏差 · 球已经走了', 1.4, 'lime'),
+          tag(7.8, 1260, 560, '迪亚拉 · 伸脚踏空', 0.7, 'red', { fixed: true }),
+          tag(7.8, 1260, 650, '节奏差 · 球已经走了', 1.4, 'lime', { fixed: true }),
         ],
       },
       // 28.4–31.6 慢放：踏空皮球运行的节拍 —— 梅西光圈 + 球路
@@ -145,8 +145,8 @@ export function buildScript(D) {
         items: [
           ring(px(8.7, 1255, 390), 'lime', 0.1), ring(px(8.7, 1390, 392), 'red', 0.2),
           run([px(8.7, 1120, 360), px(8.7, 1410, 408)], 'red', 0.5),
-          tag(8.7, 1450, 230, '阿韦洛亚 · 来不及转身', 0.6, 'red'),
-          tag(8.7, 1060, 250, '视线 · 被身体隔绝', 1.5, 'lime'),
+          tag(8.7, 1280, 540, '阿韦洛亚 · 来不及转身', 0.6, 'red', { fixed: true }),
+          tag(8.7, 1280, 630, '视线 · 被身体隔绝', 1.5, 'lime', { fixed: true }),
         ],
       },
       // 34.4–39.4 慢放：身前是轰然崩塌的皇马铁闸 —— 梅西光圈 + 轨迹，前方空当 → 射门
@@ -161,8 +161,6 @@ export function buildScript(D) {
       // ===== 战术解说结束 =====
       // 39.4–44.75 结尾：近景射门 → 入网（同一镜头），不加标注
       { type: 'play', dur: 5.35, from: 34.1, to: 39.45, shots: [{ kick: 35.25, net: 38.2 }], view: V },
-      // 44.75–58.85 口播结束后：完整原镜头（主机位远景，正常速度，从拿球一直到进网），无标注，配现场氛围声
-      { type: 'play', dur: 14.1, from: 0.5, to: 14.6, view: [[0, 700, 540, 1.0], [4.5, 720, 540, 1.0], [7.0, 900, 540, 1.0], [10.0, 1050, 540, 1.0], [14.1, 1100, 540, 1.0]], shots: [{ kick: 4.5 }, { kick: 5.0 }, { kick: 11.1, net: 12.4 }] },
     ],
   };
 }
