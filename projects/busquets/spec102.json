@@ -1,0 +1,8 @@
+{"look":[40,0],"ignore":[[1650,950,1920,1080]],"constraints":[
+ {"kind":"point","pitch":[47,-9.16],"img":[846,82]},
+ {"kind":"point","pitch":[36,7.31],"img":[840,478]},
+ {"name":"box front","kind":"line_x","value":36,"axis":"x","guide":[[[900,494],[1915,752],22]]},
+ {"name":"six front","kind":"line_x","value":47,"axis":"x","guide":[[[880,88],[1910,288],18]]},
+ {"name":"six side","kind":"line_y","value":-9.16,"guide":[[[880,79],[1340,38],12]]},
+ {"name":"arc","kind":"circle","center":[41.5,0],"r":9.15,"guide":[[[20,402],[820,470],22]]}
+]}

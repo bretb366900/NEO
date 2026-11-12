@@ -75,6 +75,7 @@ opener: {
 | `ball` | 球的位置 `[x, y]`（球场米） |
 | `inShot` | `true` = 镜头内切换：机位不动，画面压暗、白线荧光描边、球员原地变小人；配 `path: [[0,'photo'],[dur,'photo']]` |
 | `players[].move` / `ballMove` | 战术板动态推演：`[[板内秒, x, y, 'reset'?], ...]` 球场米，缓动移动；`players[].id` 可被图元引用（`center: 'fermin'`），球的 id 是 `'ball'` |
+| `underlay` | 镜头内切换时底下保留的真实画面亮度（默认 0.32，0 = 纯黑） |
 | `figScale` | 立牌小人大小（默认 1.25；镜头内切换约 0.95，与真人接近） |
 
 ## 图元 items（坐标：球场米，或跟踪球员 id，或关键帧）
@@ -83,7 +84,7 @@ opener: {
 
 | type | 关键字段 | 用途 |
 | --- | --- | --- |
-| `footring` | `center`, `r`(米≈1.0–1.3 / 像素≈30–100), `color` | 贴地细线光圈（参考样式）；脚本级 `ringFlat` 控制像素镜头的压扁比例 |
+| `footring` | `center`, `r`(米≈1.0–1.3 / 像素≈90–100), `color`, `halo`(默认关) | 贴地细线光圈（参考样式）；脚本级 `ringFlat` 控制像素镜头的压扁比例 |
 | `pass` | `points`, `curve`/`bend`, `arrow`, `nodes`, `thin` | 发光实线传球 |
 | `run` | `points`, `color`, `width` | 流动虚线跑位 / 防守移动（红） |
 | `trail` | `id`, `fromSrc` | 慢放中球员走过的轨迹 |
@@ -94,6 +95,7 @@ opener: {
 | `cross` | `pos` | 红叉（被破坏） |
 | `ripple` | `center`, `r` | 扩散波纹 |
 | `lane` | `from`, `to`, `block` | 被封锁的出球线路 |
+| `balltail` | `keys`(球的像素关键帧), `len`(拖尾秒数，默认 0.32), `color` | 皮球尾巴：慢镜头里球身后的渐隐亮黄拖尾 |
 | `label` | `anchor`, `text`(`A · B`), `dx`, `dy`, `color`, `leader`, `fixed` | 胶囊标签，`dy` 为屏幕像素（1080 高基准），负数在上；默认自动避让球员（`fixed: true` 锁定位置） |
 
 ## 新增图元

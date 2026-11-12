@@ -510,6 +510,11 @@ export class EditBoard extends FootageBoard {
     ctx.fillStyle = '#0a0e0f'; ctx.fillRect(0, 0, W, Hc);
     this._clipW = true;
     this.drawPitch();
+    if (seg.inShot && img && seg.underlay !== 0) {   // 镜头内切换：真实画面压暗留在底下，同一镜头不“换场景”
+      ctx.save(); ctx.globalAlpha = seg.underlay ?? 0.32; const cp = this.camH(P0); cam.set(cp, this.srcW, view, this.srcH);
+      const [ux, uy] = cam.toScreen(0, 0); ctx.drawImage(img, ux, uy, this.srcW * cam.s, this.srcH * cam.s); ctx.restore();
+      cam.set(H, this.srcW, view, this.srcH);
+    }
     const pa = 1 - photoA;
     const itemA = pa * (lt > tB ? 1 - Math.min(1, (lt - tB) / (tm.back * 0.5)) : 1);
     const mann = seg.style !== 'dots';
@@ -857,6 +862,13 @@ export class EditBoard extends FootageBoard {
       for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
       return pts;
     };
+    // 光圈重叠时只显示一个人（用户要求）：同一帧里先画的光圈优先，后面和它重叠的光圈不画
+    if (this._ringFrame !== this.time) { this._ringFrame = this.time; this._rings = []; }
+    {
+      const scr = this.cam.project(c[0], c[1]), rr = flat ? R * zs : R * (scr[2] || 1);
+      if (this._rings.some((q) => Math.hypot(q[0] - scr[0], q[1] - scr[1]) < (q[2] + rr) * 0.75)) return;
+      this._rings.push([scr[0], scr[1], rr]);
+    }
     const savePath = this.path.bind(this);
     if (flat) {
       this.path = (pts, close) => {
@@ -869,24 +881,42 @@ export class EditBoard extends FootageBoard {
     }
     ctx.save();
     ctx.globalAlpha *= Math.min(1, p * 2.5);
-    ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 14 * U; ctx.lineCap = 'round';
-    // 极淡填充
-    ctx.save(); ctx.globalAlpha *= 0.12; ctx.fillStyle = color; this.path(ell(R), true); ctx.fill(); ctx.restore();
-    // 脚下紧凑双圈（粗、亮）
-    ctx.lineWidth = 3.4 * U; this.path(ell(R), true); ctx.stroke();
-    ctx.lineWidth = 2.2 * U; this.path(ell(R * 0.55), true); ctx.stroke();
-    // 外圈：4 段断开的弧，贴近内圈，缓慢旋转
-    ctx.lineWidth = 2.6 * U;
-    const rot = et * 0.9, seg = Math.PI / 3.2;
-    for (let i = 0; i < 4; i++) { const a0 = rot + i * Math.PI / 2; this.path(ell(R * 1.35, a0, a0 + seg, 24)); ctx.stroke(); }
-    // 外面的大椭圆（控制范围），参考视频样式
-    if (it.halo !== false) {
+    ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 18 * U; ctx.lineCap = 'round';
+    // 参考视频样式（用户确认）：脚下一圈粗亮实线椭圆 + 紧贴的内圈 + 外侧 4 段短弧（左右括号、上下短划），不画大外圈
+    ctx.save(); ctx.globalAlpha *= 0.18; ctx.fillStyle = color; this.path(ell(R), true); ctx.fill(); ctx.restore();
+    ctx.lineWidth = 4.6 * U; this.path(ell(R), true); ctx.stroke();
+    ctx.lineWidth = 2.4 * U; ctx.globalAlpha *= 0.9; this.path(ell(R * 0.74), true); ctx.stroke(); ctx.globalAlpha /= 0.9;
+    ctx.lineWidth = 3.2 * U;
+    const rot = et * 0.35, seg = Math.PI / 5.2;
+    for (let i = 0; i < 4; i++) { const a0 = rot + i * Math.PI / 2 - seg / 2; this.path(ell(R * 1.24, a0, a0 + seg, 20)); ctx.stroke(); }
+    // 大外圈只在明确要求时画（halo: true，强调“无人盯防 / 舒服接球”）
+    if (it.halo === true) {
       const hk = ease.out(Math.min(1, Math.max(0, (p - 0.15) * 1.6)));
-      ctx.lineWidth = 2.2 * U; ctx.globalAlpha *= 0.9;
-      this.path(ell(R * (2.2 + 1.0 * hk)), true); ctx.stroke();
+      ctx.lineWidth = 2.4 * U; ctx.setLineDash([10 * U, 9 * U]); ctx.lineDashOffset = -et * 20 * U;
+      this.path(ell(R * (1.8 + 0.8 * hk)), true); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.restore();
     this.path = savePath;
+  }
+
+  /** 皮球尾巴（参考视频）：球在动时身后拖一条渐隐的亮黄色拖尾。it.keys = 球的像素关键帧 [[原视频秒, x, y], ...] */
+  draw_balltail(it, p, et) {
+    const { ctx, U } = this; if (this.src == null) return;
+    const save = this.src, pts = [];
+    const len = it.len ?? 0.32;
+    for (let k = 0; k <= 16; k++) { this.src = save - len * (1 - k / 16); if (this.src < it.keys[0][0] || this.src > it.keys[it.keys.length - 1][0]) continue; pts.push(this.cam.project(...this.resolve(it))); }
+    this.src = save;
+    if (pts.length < 2) return;
+    const color = it.color === 'red' ? '255,82,71' : '212,255,58';
+    ctx.save(); ctx.lineCap = 'round'; ctx.shadowColor = `rgb(${color})`; ctx.shadowBlur = 14 * U;
+    for (let k = 1; k < pts.length; k++) {
+      const f = k / (pts.length - 1);
+      ctx.strokeStyle = `rgba(${color},${0.15 + 0.85 * f})`; ctx.lineWidth = (1.5 + 5.5 * f) * U;
+      ctx.beginPath(); ctx.moveTo(pts[k - 1][0], pts[k - 1][1]); ctx.lineTo(pts[k][0], pts[k][1]); ctx.stroke();
+    }
+    const e = pts[pts.length - 1];
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.arc(e[0], e[1], 4.5 * U, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   /** 细线版传球 / 路线（参考视频那种细长发光线）：thin: true */
