@@ -7,7 +7,7 @@
   brand: { name: 'NEO', tag: '定格推演' },
   fps: 30, frameCount: 1653, srcW: 1920, srcH: 1080,   // frameCount 来自 prepare.sh 输出
   fadeOut: 0.35, showSubtitles: false,
-  chromeH: 150,          // 顶栏高度（加高可盖住台标）；labelAvoid: false 关闭胶囊自动避让
+  chromeH: 0,            // 顶栏高度，默认 0（用户要求不做黑边）；labelAvoid: false 关闭胶囊自动避让
   slow: [{ dir: 'slow1', start: 10.0, fps: 90, count: 244 }],  // slowmo.sh 生成的插帧
   tracks: D.tracks,
   subtitles: D.vo.map((v) => ({ at: v.start, text: v.text })), // 仅作参考

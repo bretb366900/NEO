@@ -244,7 +244,7 @@ export class EditBoard extends FootageBoard {
     const mask = mctx.createImageData(W, H), md = mask.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i + 1], b = d[i + 2];
-      const grass = g > r + 8 && g > b + 4;
+      const grass = g > r - 8 && g > b + 3;   // 定格后画面压暗去饱和，阈值放宽，否则草地被当成球员把光圈挖掉一半
       md[i + 3] = grass ? 0 : 255;
     }
     mctx.putImageData(mask, 0, 0);
@@ -879,7 +879,7 @@ export class EditBoard extends FootageBoard {
     } else {
       this.path = (pts, close) => savePath(pts.map(([x, y]) => [c[0] + x, c[1] + y]), close);
     }
-    ctx.save();
+    ctx.save(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     ctx.globalAlpha *= Math.min(1, p * 2.5);
     ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 18 * U; ctx.lineCap = 'round';
     // 参考视频样式（用户确认）：脚下一圈粗亮实线椭圆 + 紧贴的内圈 + 外侧 4 段短弧（左右括号、上下短划），不画大外圈

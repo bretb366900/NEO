@@ -362,7 +362,7 @@ export class FootageBoard extends Board {
   /** 为胶囊找一个不压球员、不进顶栏、不出画的位置（屏幕像素，1080 高基准） */
   labelSpot(ax, ay, half, size, it) {
     const { U } = this; const W = this.canvas.width, H = this.canvas.height;
-    const h = size * U * 1.75, m = 24 * U, topY = (this.fs.chromeH ?? 150) * U + 8 * U;
+    const h = size * U * 1.75, m = 24 * U, topY = (this.fs.chromeH ?? 0) * U + 8 * U;
     const clampX = (dx) => { const x = Math.max(m + half, Math.min(W - m - half, ax + dx * U)); return (x - ax) / U; };
     let img = null;
     try { img = this.ctx.getImageData(0, 0, W, H).data; } catch (e) { img = null; }
@@ -455,7 +455,7 @@ export class FootageBoard extends Board {
     const { ctx, U } = this;
     const { width: W } = this.canvas;
     // 顶栏高度可调（script.chromeH）：盖住原片记分牌和台标（如 UEFA 台标），不用修图抹
-    const chH = (this.fs.chromeH ?? 150) * U;
+    const chH = (this.fs.chromeH ?? 0) * U;
     const g = ctx.createLinearGradient(0, 0, 0, chH);
     g.addColorStop(0, 'rgba(6,9,10,0.99)');
     g.addColorStop(0.72, 'rgba(6,9,10,0.97)');
