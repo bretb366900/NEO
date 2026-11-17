@@ -19,10 +19,17 @@ export class EditBoard extends FootageBoard {
 
   render(t) {
     const sg = this.fs.segments[this.segAt(t)];
-    if (sg.type === 'board') {
+    if (sg.type === 'board' || sg.type === 'lesson') {
       const { ctx } = this; this.time = t;
-      ctx.save(); this.drawBoardSeg(sg, t - sg.start); this.drawChrome(sg, t - sg.start); ctx.restore();
-      this.drawWipes(t); this.drawOpener(t); return;
+      ctx.save();
+      if (sg.type === 'board') { this.drawBoardSeg(sg, t - sg.start); this.drawChrome(sg, t - sg.start); }
+      else this.drawLessonSeg(sg, t - sg.start);
+      ctx.restore();
+      if (this.fs.showSubtitles) this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
+      this.drawWipes(t); this.drawOpener(t);
+      const fo = this.fs.fadeOut;
+      if (fo && t > this.duration - fo) { ctx.fillStyle = `rgba(0,0,0,${(t - (this.duration - fo)) / fo})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
+      return;
     }
     super.render(t);
     // 开头进球：射门前短暂黑屏，不给观众看到进球过程
@@ -204,7 +211,7 @@ export class EditBoard extends FootageBoard {
       for (const it of seg.items || []) {
         if ((it.dur ?? 0.7) < 0.05) continue;   // 预先显示的复用图元不发声
         const t = seg.start + (it.at ?? 0);
-        const kind = { label: 'pop', pass: 'swoosh', run: 'swish', zone: 'sweep', footring: 'ping', ring: 'ping', cross: 'hit', measure: 'tick', ripple: 'ping' }[it.type];
+        const kind = { label: 'pop', pass: 'swoosh', run: 'swish', zone: 'sweep', footring: 'ping', namecard: 'pop', spotlight: 'sweep', burst: 'hit', wedge: 'swish', fan: 'sweep', link: 'tick', pulse: 'ping', ring: 'ping', cross: 'hit', measure: 'tick', ripple: 'ping' }[it.type];
         if (kind) add(t, kind, it.type === 'run' ? 0.85 : 1.0);
       }
     }
@@ -244,7 +251,7 @@ export class EditBoard extends FootageBoard {
     const mask = mctx.createImageData(W, H), md = mask.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i + 1], b = d[i + 2];
-      const grass = g > r + 8 && g > b + 4;
+      const grass = g > r - 8 && g > b + 3;   // 定格后画面压暗去饱和，阈值放宽，否则草地被当成球员把光圈挖掉一半
       md[i + 3] = grass ? 0 : 255;
     }
     mctx.putImageData(mask, 0, 0);
@@ -617,7 +624,9 @@ export class EditBoard extends FootageBoard {
       return [k, cur];
     }
     if (seg.type === 'freeze' || seg.type === 'board') return [this.hdKey(seg.image)];
-    return [this.frameKey(this.srcTime(seg, t - seg.start), seg)];
+    if (seg.type === 'lesson') { const c = this.lessonClip(seg, t - seg.start); return c ? [this.frameKey(c.src, null)] : []; }
+    const extra = (seg.items || []).filter((it) => it.img).map((it) => it.img);
+    return [this.frameKey(this.srcTime(seg, t - seg.start), seg), ...extra];
   }
 
   frameKey(src, seg) {
@@ -729,6 +738,7 @@ export class EditBoard extends FootageBoard {
       this.live = tk ? tk.live : {};
       this.curTrack = seg.track;
       ctx.save();
+      this.drawItems(seg, lt, 'pre');
       this.drawItems(seg, lt, 'under');
       this.drawItems(seg, lt, 'over');
       ctx.restore();
@@ -850,53 +860,239 @@ export class EditBoard extends FootageBoard {
   draw_footring(it, p, et) {
     const { ctx, U } = this;
     const c = this.resolve(it.center); if (!c) return;
-    const color = it.color === 'red' ? '#ff5247' : '#d4ff3a';
-    const flat = this.fs.ringFlat;
-    const k = ease.out(Math.min(1, p * 1.4));
-    const R = (it.r ?? 1.2) * (0.5 + 0.5 * k);
-    // 像素坐标镜头：在屏幕上画水平的扁椭圆（不跟着画面单应变形，和参考视频一致）
-    const sc = flat ? this.cam.project(c[0], c[1]) : null;
-    const zs = flat ? (this.cam.s || 1) * (this.cam.z ? 1 : 1) : 1;
-    const ell = (r, a0 = 0, a1 = Math.PI * 2, n = 72) => {
-      const pts = [];
-      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
-      return pts;
-    };
-    // 光圈重叠时只显示一个人（用户要求）：同一帧里先画的光圈优先，后面和它重叠的光圈不画
+    const red = it.color === 'red';
+    const color = red ? '#ff4a3d' : '#c6ff2e';
+    const flat = this.fs.ringFlat || 0.3;
+    const k = ease.out(Math.min(1, p * 1.5));
+    const R = (it.r ?? 1.2) * (0.55 + 0.45 * k);
+    const sc = this.cam.project(c[0], c[1]);
+    const zs = (this.cam.s || 1);
+    // 重叠只显示一个（用户要求）
     if (this._ringFrame !== this.time) { this._ringFrame = this.time; this._rings = []; }
     {
-      const scr = this.cam.project(c[0], c[1]), rr = flat ? R * zs : R * (scr[2] || 1);
-      if (this._rings.some((q) => Math.hypot(q[0] - scr[0], q[1] - scr[1]) < (q[2] + rr) * 0.75)) return;
-      this._rings.push([scr[0], scr[1], rr]);
+      const rr = R * zs;
+      if (this._rings.some((q) => Math.hypot(q[0] - sc[0], q[1] - sc[1]) < (q[2] + rr) * 0.75)) return;
+      this._rings.push([sc[0], sc[1], rr]);
     }
-    const savePath = this.path.bind(this);
-    if (flat) {
-      this.path = (pts, close) => {
-        ctx.beginPath();
-        pts.forEach(([x, y], i) => { const X = sc[0] + x * zs, Y = sc[1] + y * zs * flat; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
-        if (close) ctx.closePath();
-      };
-    } else {
-      this.path = (pts, close) => savePath(pts.map(([x, y]) => [c[0] + x, c[1] + y]), close);
+    const cy = sc[1] + R * zs * flat * 0.18;   // 圈心略低于脚（参考视频）
+    const pathE = (r, a0 = 0, a1 = Math.PI * 2, n = 64) => {
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; const x = sc[0] + Math.cos(a) * r * zs, y = cy + Math.sin(a) * r * zs * flat; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    };
+    ctx.save(); ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'round';
+    ctx.globalAlpha *= Math.min(1, p * 3);
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 5 * U;
+    // 圈内半透明填充（红圈更深）
+    ctx.save(); ctx.globalAlpha *= red ? 0.2 : 0.1; ctx.shadowBlur = 0; pathE(R); ctx.fill(); ctx.restore();
+    // 一圈细亮实线椭圆
+    ctx.lineWidth = 3.3 * U; pathE(R); ctx.stroke();
+    // 外侧弧线：出现时从大圈收拢（1.9R → 1.3R），之后缓慢旋转
+    const open = ease.out(Math.min(1, et / 0.45));
+    const ra = 1.3 + 0.6 * (1 - open);
+    const rot = et * 0.55 + (1 - open) * 1.2;
+    ctx.lineWidth = 2.7 * U;
+    for (const [mid, span, rad, w] of [[Math.PI / 2, 1.35, ra, 1], [Math.PI / 2 + 0.25, 1.1, ra + 0.13, 1], [-Math.PI / 2, 1.35, ra, 1], [-Math.PI / 2 - 0.25, 1.1, ra + 0.13, 1], [0, 0.55, ra + 0.04, 1], [Math.PI, 0.55, ra + 0.04, 1]]) {
+      const a0 = mid + rot - span / 2;
+      pathE(R * rad, a0, a0 + span, 24); ctx.stroke();
     }
-    ctx.save();
-    ctx.globalAlpha *= Math.min(1, p * 2.5);
-    ctx.strokeStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 18 * U; ctx.lineCap = 'round';
-    // 参考视频样式（用户确认）：脚下一圈粗亮实线椭圆 + 紧贴的内圈 + 外侧 4 段短弧（左右括号、上下短划），不画大外圈
-    ctx.save(); ctx.globalAlpha *= 0.18; ctx.fillStyle = color; this.path(ell(R), true); ctx.fill(); ctx.restore();
-    ctx.lineWidth = 4.6 * U; this.path(ell(R), true); ctx.stroke();
-    ctx.lineWidth = 2.4 * U; ctx.globalAlpha *= 0.9; this.path(ell(R * 0.74), true); ctx.stroke(); ctx.globalAlpha /= 0.9;
-    ctx.lineWidth = 3.2 * U;
-    const rot = et * 0.35, seg = Math.PI / 5.2;
-    for (let i = 0; i < 4; i++) { const a0 = rot + i * Math.PI / 2 - seg / 2; this.path(ell(R * 1.24, a0, a0 + seg, 20)); ctx.stroke(); }
-    // 大外圈只在明确要求时画（halo: true，强调“无人盯防 / 舒服接球”）
     if (it.halo === true) {
-      const hk = ease.out(Math.min(1, Math.max(0, (p - 0.15) * 1.6)));
-      ctx.lineWidth = 2.4 * U; ctx.setLineDash([10 * U, 9 * U]); ctx.lineDashOffset = -et * 20 * U;
-      this.path(ell(R * (1.8 + 0.8 * hk)), true); ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineWidth = 2 * U; ctx.setLineDash([10 * U, 9 * U]); ctx.lineDashOffset = -et * 20 * U;
+      pathE(R * 2.2); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.restore();
-    this.path = savePath;
+  }
+
+  /** 聚光（参考视频）：整体压暗，只在球员脚下留一团柔和的亮光；item: {center, r, at, until} */
+  draw_spotlight(it, p, et) {
+    const { ctx, U } = this;
+    const c = this.resolve(it.center); if (!c) return;
+    const [sx, sy] = this.cam.project(c[0], c[1]);
+    const W = this.canvas.width, H = this.canvas.height;
+    const R = (it.r ?? 120) * (this.cam.s || 1);
+    const k = ease.out(Math.min(1, p));
+    ctx.save();
+    ctx.translate(sx, sy - R * 0.25); ctx.scale(1, 0.55);
+    const g = ctx.createRadialGradient(0, 0, R * 0.35, 0, 0, R * 2.4);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.55, `rgba(0,0,0,${0.62 * k})`); g.addColorStop(1, `rgba(0,0,0,${0.74 * k})`);
+    ctx.fillStyle = g; ctx.fillRect(-W * 3, -H * 4, W * 6, H * 8);
+    const g2 = ctx.createRadialGradient(0, R * 0.55, 0, 0, R * 0.55, R * 1.35);
+    g2.addColorStop(0, `rgba(176,235,56,${0.5 * k})`); g2.addColorStop(1, 'rgba(198,255,46,0)');
+    ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, R * 0.55, R * 1.35, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /** 人名卡（参考视频）：黑色圆角底 + 白字 + 红色小三角指向球员头顶；item: {anchor(头顶像素), text, at, until} */
+  draw_namecard(it, p) {
+    const { ctx, U } = this;
+    const a = this.resolve(it.anchor); if (!a) return;
+    const [sx, sy] = this.cam.project(a[0], a[1]);
+    const size = (it.size ?? 31) * U, k = ease.out(Math.min(1, p * 1.6));
+    ctx.save(); ctx.globalAlpha *= k;
+    ctx.font = `800 ${size}px "Noto Sans SC", sans-serif`;
+    const tw = ctx.measureText(it.text).width, w = tw + size * 1.1, h = size * 1.55;
+    const x = sx - w / 2, y = sy - (it.dy ?? 26) * U - h - size * 0.5 + (1 - k) * 8 * U;
+    if (it.img) {
+      const im = this.loader.get(it.img);
+      if (im) { const s = size * 3.6; ctx.drawImage(im, sx - s / 2, y - s * 0.86, s, s); }
+      if (it.pos) { ctx.save(); ctx.font = `800 ${size * 0.6}px "Noto Sans SC", sans-serif`; ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(it.pos, sx + size * 1.25, y - size * 0.12); ctx.restore(); }
+    }
+    ctx.fillStyle = 'rgba(8,10,10,0.88)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5 * U;
+    const r = size * 0.28; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.text, sx, y + h / 2 + size * 0.04);
+    ctx.fillStyle = it.color === 'lime' ? '#c6ff2e' : '#ff4a3d';
+    ctx.beginPath(); ctx.moveTo(sx - size * 0.32, y + h + size * 0.12); ctx.lineTo(sx + size * 0.32, y + h + size * 0.12); ctx.lineTo(sx, y + h + size * 0.55); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  /** 总结卡（参考 Foot Studio「本期学习」）：当前片段在 seg.clips 里按 at 切换，片段内按 from→to 慢放循环 */
+  lessonClip(seg, lt) {
+    const cs = seg.clips || []; let c = null;
+    for (const x of cs) if (lt >= (x.at ?? 0)) c = x;
+    if (!c) return null;
+    const span = c.to - c.from, sp = c.speed ?? 0.5, u = ((lt - (c.at ?? 0)) * sp) % span;
+    return { src: c.from + u, c };
+  }
+
+  drawLessonSeg(seg, lt) {
+    const { ctx, U } = this; const W = this.canvas.width, H = this.canvas.height;
+    const LIME = THEME.lime, a0 = ease.out(Math.min(1, lt / 0.4));
+    // 背景：深色 + 斜条纹 + 底部大号水印
+    ctx.fillStyle = '#0a0e0d'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalAlpha = 0.05; ctx.fillStyle = '#ffffff';
+    for (let x = -H; x < W; x += 180 * U) { ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x + 90 * U, H); ctx.lineTo(x + 90 * U + H * 0.6, 0); ctx.lineTo(x + H * 0.6, 0); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = 0.05; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * U; ctx.font = `900 ${200 * U}px ${THEME.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.strokeText(seg.watermark || (this.fs.brand?.name || 'NEO'), W / 2, H - 40 * U); ctx.restore();
+    ctx.globalAlpha = a0;
+    this.drawBrand();
+    // 右上角标签
+    ctx.save(); ctx.font = `800 ${24 * U}px ${THEME.font}`;
+    const tag = seg.tag || '本期复盘  ·  LESSON', tw = ctx.measureText(tag).width, ph = 46 * U, pw = tw + 46 * U, px = W - pw - 34 * U, py = 34 * U;
+    ctx.strokeStyle = LIME; ctx.lineWidth = 2 * U; ctx.beginPath(); ctx.roundRect(px, py, pw, ph, ph / 2); ctx.stroke();
+    ctx.fillStyle = LIME; ctx.textBaseline = 'middle'; ctx.fillText(tag, px + 23 * U, py + ph / 2 + 1 * U); ctx.restore();
+    // 标题：白 + 荧光绿
+    ctx.save(); ctx.font = `900 ${60 * U}px ${THEME.font}`; ctx.textBaseline = 'middle';
+    const [t1, t2] = seg.title, ty = 150 * U, tx = 40 * U;
+    ctx.fillStyle = '#fff'; ctx.fillText(t1, tx, ty); ctx.fillStyle = LIME; ctx.fillText(t2, tx + ctx.measureText(t1).width, ty); ctx.restore();
+    // 左侧画面框
+    const bx = 40 * U, by = 205 * U, bw = 800 * U, bh = 600 * U;
+    const c = this.lessonClip(seg, lt);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18 * U); ctx.clip();
+    ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, bh);
+    if (c) {
+      const img = this.loader.get(this.frameKey(c.src, null));
+      if (img) {
+        const fw = this.srcW, fh = this.srcH, z = c.c.zoom ?? 1;
+        const vx = c.c.cx ?? fw / 2, vy = c.c.cy ?? fh / 2, s = Math.max(bw / fw, bh / fh) * z;
+        ctx.globalAlpha = 0.92; ctx.drawImage(img, bx + bw / 2 - vx * s, by + bh / 2 - vy * s, fw * s, fh * s); ctx.globalAlpha = 1;
+      }
+      const g = ctx.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0.35)'); ctx.fillStyle = g; ctx.fillRect(bx, by, bw, bh);
+    }
+    ctx.restore();
+    ctx.save(); ctx.strokeStyle = 'rgba(198,255,46,0.55)'; ctx.lineWidth = 2 * U; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18 * U); ctx.stroke();
+    ctx.strokeStyle = LIME; ctx.lineWidth = 4 * U; const k = 34 * U, o = 10 * U;
+    for (const [x, y, sx, sy] of [[bx - o, by - o, 1, 1], [bx + bw + o, by - o, -1, 1], [bx - o, by + bh + o, 1, -1], [bx + bw + o, by + bh + o, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(x, y + sy * k); ctx.lineTo(x, y); ctx.lineTo(x + sx * k, y); ctx.stroke();
+    }
+    ctx.restore();
+    // 右侧编号卡片
+    const cards = seg.cards || []; let cur = -1;
+    cards.forEach((cd, i) => { if (lt >= cd.at) cur = i; });
+    const cx = 868 * U, cw = W - cx - 34 * U, chh = 186 * U, gap = 20 * U;
+    cards.forEach((cd, i) => {
+      if (lt < cd.at) return;
+      const p = ease.out(Math.min(1, (lt - cd.at) / 0.35)), active = i === cur;
+      const y = by + i * (chh + gap) + (1 - p) * 20 * U;
+      ctx.save(); ctx.globalAlpha *= p * (active ? 1 : 0.55);
+      ctx.fillStyle = active ? 'rgba(198,255,46,0.06)' : 'rgba(255,255,255,0.03)'; ctx.strokeStyle = active ? LIME : 'rgba(255,255,255,0.25)'; ctx.lineWidth = (active ? 3 : 1.5) * U;
+      ctx.beginPath(); ctx.roundRect(cx, y, cw, chh, 16 * U); ctx.fill(); ctx.stroke();
+      const nx = cx + 40 * U, ny = y + 46 * U;
+      ctx.fillStyle = active ? LIME : 'rgba(198,255,46,0.6)'; ctx.beginPath(); ctx.arc(nx, ny, 20 * U, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0a0e0d'; ctx.font = `900 ${24 * U}px ${THEME.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), nx, ny + 1 * U);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `900 ${38 * U}px ${THEME.font}`; ctx.fillText(cd.title, nx + 36 * U, ny);
+      const tw2 = ctx.measureText(cd.title).width; ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.font = `700 ${24 * U}px ${THEME.font}`; ctx.fillText('·  ' + (cd.sub || ''), nx + 50 * U + tw2, ny + 2 * U);
+      (cd.lines || []).forEach((ln, j) => {
+        const ly = ny + 52 * U + j * 40 * U;
+        ctx.fillStyle = LIME; ctx.beginPath(); ctx.arc(nx + 4 * U, ly, 5 * U, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = `700 ${27 * U}px ${THEME.font}`; ctx.fillText(ln, nx + 24 * U, ly + 1 * U);
+      });
+      ctx.restore();
+    });
+    // 底部进度 01 02 03 + 比赛信息
+    ctx.save(); const py2 = by + bh + 44 * U;
+    cards.forEach((cd, i) => {
+      const x = bx + i * 130 * U; ctx.fillStyle = i === cur ? LIME : 'rgba(255,255,255,0.18)'; ctx.fillRect(x, py2, 112 * U, 5 * U);
+      ctx.fillStyle = i === cur ? LIME : 'rgba(255,255,255,0.45)'; ctx.font = `800 ${22 * U}px ${THEME.font}`; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(String(i + 1).padStart(2, '0'), x, py2 + 14 * U);
+    });
+    if (seg.info) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = `700 ${22 * U}px ${THEME.font}`; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText(seg.info, W - 34 * U, py2 + 10 * U); }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /** 触球爆点（参考视频“碰到了皮球”）：球周围一圈放射短线，弹出后淡出；{type:'burst', center, color?} */
+  draw_burst(it, p, et) {
+    const { ctx, U } = this; const c = this.resolve(it.center); if (!c) return;
+    const [sx, sy] = this.cam.project(c[0], c[1]);
+    const k = Math.min(1, et / 0.5), a = 1 - Math.max(0, (et - 0.35) / 0.45); if (a <= 0) return;
+    const r0 = (16 + 18 * ease.out(k)) * U, r1 = r0 + (14 + 10 * (1 - k)) * U;
+    ctx.save(); ctx.globalAlpha *= a; ctx.strokeStyle = it.color === 'lime' ? THEME.lime : '#ffffff'; ctx.lineWidth = 3.2 * U; ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 6 * U;
+    for (let i = 0; i < 9; i++) { const ang = i / 9 * Math.PI * 2 + 0.2; ctx.beginPath(); ctx.moveTo(sx + Math.cos(ang) * r0, sy + Math.sin(ang) * r0 * 0.8); ctx.lineTo(sx + Math.cos(ang) * r1, sy + Math.sin(ang) * r1 * 0.8); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  /** 方向楔形（参考视频“拨向右侧”）：从脚下指向前进方向的半透明荧光楔形，贴地延伸；{type:'wedge', points:[from,to], color?, w?} */
+  draw_wedge(it, p, et) {
+    const { ctx, U } = this; const A = this.resolve(it.points[0]), B = this.resolve(it.points[1]); if (!A || !B) return;
+    const [ax, ay] = this.cam.project(A[0], A[1]), [bx0, by0] = this.cam.project(B[0], B[1]);
+    const k = ease.out(Math.min(1, p * 1.2)), bx = ax + (bx0 - ax) * k, by = ay + (by0 - ay) * k;
+    const L = Math.hypot(bx - ax, by - ay); if (L < 2) return;
+    const nx = -(by - ay) / L, ny = (bx - ax) / L, w = (it.w ?? 26) * U;
+    const col = it.color === 'red' ? '255,74,61' : '198,255,46';
+    const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, `rgba(${col},0.05)`); g.addColorStop(1, `rgba(${col},0.75)`);
+    ctx.save(); ctx.fillStyle = g; ctx.beginPath();
+    ctx.moveTo(ax + nx * w * 0.25, ay + ny * w * 0.25 * 0.6); ctx.lineTo(bx + nx * w, by + ny * w * 0.6); ctx.lineTo(bx - nx * w, by - ny * w * 0.6); ctx.lineTo(ax - nx * w * 0.25, ay - ny * w * 0.25 * 0.6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = 2 * U; ctx.beginPath(); ctx.moveTo(bx + nx * w, by + ny * w * 0.6); ctx.lineTo(bx - nx * w, by - ny * w * 0.6); ctx.stroke();
+    ctx.restore();
+  }
+
+  /** 射门角度扇形（参考视频“压缩了射门角度”）：顶点在持球人，底边是两根门柱；红色半透明 + 虚线边 + 斜纹；{type:'fan', apex, a, b, color?} */
+  draw_fan(it, p, et) {
+    const { ctx, U } = this; const P0 = this.resolve(it.apex), A = this.resolve(it.a), B = this.resolve(it.b); if (!P0 || !A || !B) return;
+    const [px0, py0] = this.cam.project(P0[0], P0[1]); const k = ease.out(Math.min(1, p * 1.1));
+    const pa = this.cam.project(A[0], A[1]), pb = this.cam.project(B[0], B[1]);
+    const ax = px0 + (pa[0] - px0) * k, ay = py0 + (pa[1] - py0) * k, bx = px0 + (pb[0] - px0) * k, by = py0 + (pb[1] - py0) * k;
+    const col = it.color === 'lime' ? '198,255,46' : '255,74,61';
+    ctx.save(); ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(ax, ay); ctx.lineTo(bx, by); ctx.closePath();
+    ctx.fillStyle = `rgba(${col},0.22)`; ctx.fill(); ctx.save(); ctx.clip();
+    ctx.strokeStyle = `rgba(${col},0.35)`; ctx.lineWidth = 2 * U; const step = 14 * U, off = (et * 30 * U) % step;
+    for (let x = Math.min(px0, ax, bx) - 400 * U + off; x < Math.max(px0, ax, bx) + 400 * U; x += step) { ctx.beginPath(); ctx.moveTo(x, Math.min(py0, ay, by) - 50 * U); ctx.lineTo(x + 120 * U, Math.max(py0, ay, by) + 50 * U); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = `rgba(${col},0.95)`; ctx.lineWidth = 3 * U; ctx.setLineDash([12 * U, 8 * U]); ctx.lineDashOffset = -et * 20 * U;
+    ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(ax, ay); ctx.moveTo(px0, py0); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  /** 牵制虚线（参考视频：防守人和持球人之间的虚线）：两点之间流动的虚线，无箭头；{type:'link', a, b, color?} */
+  draw_link(it, p, et) {
+    const { ctx, U } = this; const A = this.resolve(it.a), B = this.resolve(it.b); if (!A || !B) return;
+    const pa = this.cam.project(A[0], A[1]), pb0 = this.cam.project(B[0], B[1]); const k = ease.out(Math.min(1, p * 1.3));
+    const pb = [pa[0] + (pb0[0] - pa[0]) * k, pa[1] + (pb0[1] - pa[1]) * k];
+    ctx.save(); ctx.strokeStyle = it.color === 'lime' ? THEME.lime : '#ff4a3d'; ctx.lineWidth = 3 * U; ctx.setLineDash([9 * U, 8 * U]); ctx.lineDashOffset = -et * 24 * U;
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 5 * U; ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke(); ctx.restore();
+  }
+
+  /** 强调波纹（参考视频：大号同心圆向外扩散）：{type:'pulse', center, r, color?}，r 为像素半径 */
+  draw_pulse(it, p, et) {
+    const { ctx, U } = this; const c = this.resolve(it.center); if (!c) return;
+    const [sx, sy] = this.cam.project(c[0], c[1]); const flat = this.fs.ringFlat || 0.33, R = (it.r ?? 90) * (this.cam.s || 1);
+    ctx.save(); ctx.strokeStyle = it.color === 'red' ? '#ff4a3d' : THEME.lime;
+    for (let i = 0; i < 3; i++) {
+      const q = (et - i * 0.16) / 0.9; if (q < 0 || q > 1) continue;
+      ctx.globalAlpha = (1 - q) * 0.9; ctx.lineWidth = (3.2 - i * 0.6) * U;
+      ctx.beginPath(); ctx.ellipse(sx, sy, R * (0.35 + 0.65 * ease.out(q)), R * flat * (0.35 + 0.65 * ease.out(q)), 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** 皮球尾巴（参考视频）：球在动时身后拖一条渐隐的亮黄色拖尾。it.keys = 球的像素关键帧 [[原视频秒, x, y], ...] */
@@ -929,6 +1125,16 @@ export class EditBoard extends FootageBoard {
   /** 区域：点位也支持像素关键帧 / 跟踪 id（慢镜头里的虚线空间框、球门发光） */
   draw_zone(it, p, et) {
     const pts = it.points.map((q) => this.resolve(q));
+    const { ctx, U } = this;
+    if (it.sweep || it.wedge) {
+      const color = it.color === 'red' ? '#ff4a3d' : '#c6ff2e';
+      const k = ease.out(Math.min(1, p * 1.2));
+      const q = [pts[0], [pts[0][0] + (pts[1][0] - pts[0][0]) * k, pts[0][1] + (pts[1][1] - pts[0][1]) * k], [pts[3][0] + (pts[2][0] - pts[3][0]) * k, pts[3][1] + (pts[2][1] - pts[3][1]) * k], pts[3]];
+      ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color;
+      ctx.globalAlpha *= it.fill ?? (it.wedge ? 0.55 : 0.3); this.path(q, true); ctx.fill(); ctx.globalAlpha /= (it.fill ?? (it.wedge ? 0.55 : 0.3));
+      if (!it.wedge) { ctx.lineWidth = 3.4 * U; ctx.setLineDash([12 * U, 8 * U]); ctx.lineDashOffset = -et * 22 * U; ctx.lineCap = 'butt'; this.path(q, true); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.restore(); return;
+    }
     return super.draw_zone({ ...it, points: pts }, p, et);
   }
 

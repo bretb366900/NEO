@@ -463,8 +463,8 @@ export class Board {
   /* ---------- 战术图元 ---------- */
   drawItems(sc, lt, layer) {
     for (const it of sc.items || []) {
-      const isOver = ['label', 'cross', 'tag'].includes(it.type);
-      if ((layer === 'over') !== isOver) continue;
+      const lay = it.type === 'spotlight' ? 'pre' : ['label', 'cross', 'tag', 'namecard'].includes(it.type) ? 'over' : 'under';
+      if (lay !== layer) continue;
       const at = it.at ?? 0;
       if (lt < at) continue;
       let alpha = 1;

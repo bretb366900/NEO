@@ -163,6 +163,7 @@ export class FootageBoard extends Board {
       this.live = { kdb: tk.kdb, ball: tk.ball };
       this.cam.set(tk.H, this.fs.track.imgW, [W / 2, H / 2, 1]);
       ctx.save();
+      this.drawItems(seg, lt, 'pre');
       this.drawItems(seg, lt, 'under');
       this.drawItems(seg, lt, 'over');
       ctx.restore();
@@ -253,6 +254,7 @@ export class FootageBoard extends Board {
     const lineAlpha = 1 - exitK;
     ctx.save();
     ctx.globalAlpha = lineAlpha;
+    this.drawItems(seg, lt, 'pre');
     this.drawItems(seg, lt, 'under');
     this.drawOffscreen(seg, lt);
     this.drawItems(seg, lt, 'over');
@@ -411,8 +413,8 @@ export class FootageBoard extends Board {
     ctx.save();
     ctx.font = `800 ${fs}px ${THEME.font}`;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    const segs = cur.text.replace(/[，。；：、！？,.;:!?]+$/, '').split(/(\[\[.*?\]\])/).filter(Boolean).map((t) =>
-      t.startsWith('[[') ? { t: t.slice(2, -2), hi: true } : { t, hi: false });
+    const segs = cur.text.replace(/[，。；：、！？,.;:!?]+$/, '').split(/(\[\[.*?\]\]|\{\{.*?\}\})/).filter(Boolean).map((t) =>
+      t.startsWith('[[') ? { t: t.slice(2, -2), hi: 'lime' } : t.startsWith('{{') ? { t: t.slice(2, -2), hi: 'red' } : { t, hi: false });
     let total = segs.reduce((a, g) => a + ctx.measureText(g.t).width, 0);
     const maxW = W - 80 * U;
     const sc_ = total > maxW ? maxW / total : 1;
@@ -422,10 +424,10 @@ export class FootageBoard extends Board {
     let x = -total / 2;
     for (const g of segs) {
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16 * U; ctx.shadowOffsetY = 4 * U;
-      ctx.lineWidth = 8 * U; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+      ctx.lineWidth = 5 * U; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
       ctx.strokeText(g.t, x, 0);
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-      ctx.fillStyle = g.hi ? THEME.lime : THEME.white;
+      ctx.fillStyle = g.hi === 'red' ? '#ff4a3d' : g.hi ? THEME.lime : THEME.white;
       ctx.fillText(g.t, x, 0);
       x += ctx.measureText(g.t).width;
     }

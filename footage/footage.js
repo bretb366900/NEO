@@ -163,6 +163,7 @@ export class FootageBoard extends Board {
       this.live = { kdb: tk.kdb, ball: tk.ball };
       this.cam.set(tk.H, this.fs.track.imgW, [W / 2, H / 2, 1]);
       ctx.save();
+      this.drawItems(seg, lt, 'pre');
       this.drawItems(seg, lt, 'under');
       this.drawItems(seg, lt, 'over');
       ctx.restore();
@@ -253,6 +254,7 @@ export class FootageBoard extends Board {
     const lineAlpha = 1 - exitK;
     ctx.save();
     ctx.globalAlpha = lineAlpha;
+    this.drawItems(seg, lt, 'pre');
     this.drawItems(seg, lt, 'under');
     this.drawOffscreen(seg, lt);
     this.drawItems(seg, lt, 'over');
@@ -362,7 +364,7 @@ export class FootageBoard extends Board {
   /** 为胶囊找一个不压球员、不进顶栏、不出画的位置（屏幕像素，1080 高基准） */
   labelSpot(ax, ay, half, size, it) {
     const { U } = this; const W = this.canvas.width, H = this.canvas.height;
-    const h = size * U * 1.75, m = 24 * U, topY = (this.fs.chromeH ?? 150) * U + 8 * U;
+    const h = size * U * 1.75, m = 24 * U, topY = (this.fs.chromeH ?? 0) * U + 8 * U;
     const clampX = (dx) => { const x = Math.max(m + half, Math.min(W - m - half, ax + dx * U)); return (x - ax) / U; };
     let img = null;
     try { img = this.ctx.getImageData(0, 0, W, H).data; } catch (e) { img = null; }
@@ -411,8 +413,8 @@ export class FootageBoard extends Board {
     ctx.save();
     ctx.font = `800 ${fs}px ${THEME.font}`;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    const segs = cur.text.replace(/[，。；：、！？,.;:!?]+$/, '').split(/(\[\[.*?\]\])/).filter(Boolean).map((t) =>
-      t.startsWith('[[') ? { t: t.slice(2, -2), hi: true } : { t, hi: false });
+    const segs = cur.text.replace(/[，。；：、！？,.;:!?]+$/, '').split(/(\[\[.*?\]\]|\{\{.*?\}\})/).filter(Boolean).map((t) =>
+      t.startsWith('[[') ? { t: t.slice(2, -2), hi: 'lime' } : t.startsWith('{{') ? { t: t.slice(2, -2), hi: 'red' } : { t, hi: false });
     let total = segs.reduce((a, g) => a + ctx.measureText(g.t).width, 0);
     const maxW = W - 80 * U;
     const sc_ = total > maxW ? maxW / total : 1;
@@ -422,10 +424,10 @@ export class FootageBoard extends Board {
     let x = -total / 2;
     for (const g of segs) {
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16 * U; ctx.shadowOffsetY = 4 * U;
-      ctx.lineWidth = 8 * U; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+      ctx.lineWidth = 5 * U; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
       ctx.strokeText(g.t, x, 0);
       ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-      ctx.fillStyle = g.hi ? THEME.lime : THEME.white;
+      ctx.fillStyle = g.hi === 'red' ? '#ff4a3d' : g.hi ? THEME.lime : THEME.white;
       ctx.fillText(g.t, x, 0);
       x += ctx.measureText(g.t).width;
     }
@@ -455,7 +457,7 @@ export class FootageBoard extends Board {
     const { ctx, U } = this;
     const { width: W } = this.canvas;
     // 顶栏高度可调（script.chromeH）：盖住原片记分牌和台标（如 UEFA 台标），不用修图抹
-    const chH = (this.fs.chromeH ?? 150) * U;
+    const chH = (this.fs.chromeH ?? 0) * U;
     const g = ctx.createLinearGradient(0, 0, 0, chH);
     g.addColorStop(0, 'rgba(6,9,10,0.99)');
     g.addColorStop(0.72, 'rgba(6,9,10,0.97)');

@@ -100,3 +100,25 @@ opener: {
 
 ## 新增图元
 在 `lib/edit.js` 的 `EditBoard` 里加 `draw_<type>(it, p, et)`（`p` 为出现进度 0–1，`et` 为出现后经过的秒数），用 `this.cam.project(x, y)` 把球场米转为屏幕坐标；需要音效就在 `sfxEvents()` 的映射表里加一项。
+
+
+## 参考视频「Foot Studio」学到的比赛画面效果（新增）
+- `footring`（已换成新样式）：一圈细亮实线椭圆（线宽约 2.6）+ 圈内半透明填充（红圈更深）+ 外侧弧线：上下各两道平行弧、左右各一道小括号；圈心略低于脚；出现时外弧从 1.9R 收拢到 1.3R 并旋转。圈大小 `r` ≈ 球员身宽的 2–2.5 倍（宽景 r≈45–55，近景更大）。
+- `spotlight`：`{type:'spotlight', center, r, at, until}`，整体压暗 + 脚下一团柔和亮光，用在**球员第一次被点名**时（约 0.9 秒），之后淡出接光圈。
+- `namecard`：`{type:'namecard', anchor:<头顶像素关键帧>, text, at, until, color:'red'|'lime'}`，黑色圆角卡 + 白字 + 红三角指向头顶；和聚光同时出现，光圈出现时淡出。素材自带英文标签时不加。
+- `zone` 的 `sweep:true`：矩形区域从 p0–p3 边向 p1–p2 边延伸，红色虚线边 + 淡填充（门将封堵 / 射门角度被压缩）；`wedge:true`：无描边的亮色楔形（门将伸手方向）。
+- 这个视频的其他特点（尚未采用，等用户决定）：底部字幕关键词变色（绿 = 有利，红 = 危险 / 被破坏）、战术板右上角小地图、左上品牌条、结尾卡片。
+
+
+## 新增（巴萨 v 热刺版引擎，参考 Foot Studio 全套动效）
+图元（坐标同 footring：像素关键帧 `{keys:[[原视频秒,x,y]]}`，段落带 `track` 时自动贴地）：
+- `burst`：`{type:'burst', center, at, color?:'lime'}` 触球爆点，球周围一圈放射短线（碰球、射门、进网）。
+- `wedge`：`{type:'wedge', points:[from,to], at, w?, color?}` 方向楔形，脚下指向前进方向的半透明荧光楔形（推进、拨球方向）。
+- `fan`：`{type:'fan', apex, a, b, at, color?}` 射门角度扇形，顶点在持球人，底边两根门柱；虚线边 + 斜纹（压缩射门角度 / 射门空间）。
+- `link`：`{type:'link', a, b, at}` 牵制虚线，防守人与持球人之间流动的虚线（无箭头）。
+- `pulse`：`{type:'pulse', center, r, at, color?}` 强调波纹，三道同心椭圆向外扩散（点名、进球、慢半拍）。
+- `spotlight` / `namecard`：点名时先压暗聚光 + 人名卡（`img` 头像可选，用户目前不要头像）。
+段落：
+- `{type:'lesson', dur, title:[白字,绿字], tag, info, clips:[{at,from,to,speed,cx,cy,zoom}], cards:[{at,title,sub,lines:[]}]}` 结尾总结卡（左侧回放画面，右侧编号卡片依次亮起，底部 01/02/03 进度）。
+字幕：`showSubtitles: true` 时 `[[绿]]` 有利、`{{红}}` 危险；用户目前自己做字幕，默认 false。
+防抖：跟踪完先跑 `scripts/smooth_feet.py <项目> <名字...>`（去重复帧 + 平滑）；慢放取景只给起止两个关键帧（匀速），不要逐 0.3s 跟人。

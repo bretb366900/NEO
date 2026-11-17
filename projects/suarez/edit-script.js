@@ -20,6 +20,9 @@ export function buildScript(D) {
   const V = [[0, 480, 272, 1.0]];
   const SU = K(F.suarez), KM = K(F.kim), CH = K(F.chaser), R14 = K(F.run14), GK = K(F.gk), CV = K(F.cav);
   const pt = (arr, t) => arr.reduce((b, p) => (Math.abs(p[0] - t) < Math.abs(b[0] - t) ? p : b)).slice(1);   // 某一秒的像素位置
+  // 变速段 3.6–9.4：段内秒 → 原视频秒（2.0→3.7 约 1.1x，3.7→4.9 约 0.48x，4.9→6.2 约 0.72x）
+  const RAMP = [[0, 2.0], [1.5, 3.7], [4.0, 4.9], [5.8, 6.2]];
+  const LR = (src) => { for (let i = 0; i < RAMP.length - 1; i++) { const [a, sa] = RAMP[i], [b, sb] = RAMP[i + 1]; if (src <= sb) return a + (src - sa) * (b - a) / (sb - sa); } return RAMP[RAMP.length - 1][0]; };
   // 线性变速段：原视频秒 → 段内秒
   const L = (from, to, dur, src) => (src - from) * dur / (to - from);
   // 皮球关键帧（像素）：带球时在脚前
@@ -62,16 +65,13 @@ export function buildScript(D) {
       { type: 'play', dur: 3.6, from: 19.4, to: 22.2, view: [[0, 480, 272, 1.0], [3.6, 480, 272, 1.04]] },
 
       // ===== 战术解说：以下全部是主机位远景同一镜头（含战术板）=====
-      // 3.6–7.0 角球开出，韩国抢到第一点解围（原速）
+      // 3.6–9.4 角球开出 → 韩国抢到第一点解围 → 头球回苏亚雷斯脚下（变速慢放，对上口播；镜头往右拉，看清头球回传的人）
       {
-        type: 'play', dur: 3.4, from: 2.0, to: 5.4, wipe: true, track: 'tB', view: V,
+        type: 'play', dur: 5.8, from: 2.0, to: 6.2, wipe: true, track: 'tB',
+        ramp: RAMP,
+        view: [[0, 480, 272, 1.0], [1.5, 480, 272, 1.0], [2.1, 575, 320, 1.25], [3.6, 575, 320, 1.25], [4.6, 540, 335, 1.3], [5.8, 480, 272, 1.0]],
         shots: [{ kick: 2.1 }],
-        items: [ring(SU, 'lime', L(2.0, 5.4, 3.4, 4.5), 30, { until: 3.4 })],
-      },
-      // 7.0–8.6 慢放：球落禁区左侧，头球回苏亚雷斯脚下 —— 光圈
-      {
-        type: 'play', dur: 1.6, from: 5.4, to: 6.2, track: 'tB', view: V,
-        items: [tail(0), ring(SU, 'lime', 0, 30, { dur: 0.01 }), trail(SU, 'lime', 0.2, 5.4)],
+        items: [ring(SU, 'lime', LR(4.45), 30), trail(SU, 'lime', LR(5.0), 5.0)],
       },
       // 8.6–10.5 定格（6.2）：常规思路 —— 先护住球
       {
@@ -84,10 +84,10 @@ export function buildScript(D) {
       },
       // 10.5–13.5 慢放：韩国人一拥而上，苏亚雷斯被贴身
       {
-        type: 'play', dur: 3.0, from: 6.2, to: 7.0, warm: true, track: 'tB', view: V,
+        type: 'play', dur: 2.2, from: 6.2, to: 7.0, warm: true, track: 'tB', view: V,
         items: [
           tail(0), ring(SU, 'lime', 0, 30, { dur: 0.01 }), trail(SU, 'lime', 0.2, 6.2),
-          ring(KM, 'red', L(6.2, 7.0, 3.0, 6.85), 30), ring(R14, 'lime', L(6.2, 7.0, 3.0, 6.85), 30),
+          ring(KM, 'red', L(6.2, 7.0, 2.2, 6.85), 30), ring(R14, 'lime', L(6.2, 7.0, 2.2, 6.85), 30),
         ],
       },
       // 13.5–17.1 战术板（镜头内切换，7.0 帧）：回传卡瓦尼 ✕ / 金正友贴身逼抢 / 门将指挥防线外推
