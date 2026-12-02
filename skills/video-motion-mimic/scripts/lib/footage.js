@@ -128,7 +128,9 @@ export class FootageBoard extends Board {
 
     this.drawChrome(seg, lt);
     // 口播字幕：默认不做（showSubtitles: true 时才渲染）
-    if (this.fs.showSubtitles && !(this.fs.opener && t < (this.fs.opener.out ?? 0) + 0.3)) this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
+    // 片头标题期间不出字幕；在片头期间开始的那句整句都不出（不在片头结束后闪一下半句）
+    const opEnd = this.fs.opener ? (this.fs.opener.out ?? 0) + 0.3 : 0;
+    if (this.fs.showSubtitles && t >= opEnd) this.drawSubtitle({ subtitle: this.fs.subtitles.filter((s) => s.at >= opEnd) }, t);
     // 结尾淡出
     const fo = this.fs.fadeOut;
     if (fo && t > this.duration - fo) {
@@ -418,7 +420,8 @@ export class FootageBoard extends Board {
     let total = segs.reduce((a, g) => a + ctx.measureText(g.t).width, 0);
     const maxW = W - 80 * U;
     const sc_ = total > maxW ? maxW / total : 1;
-    ctx.translate(W / 2, H - 70 * U + (1 - ease.out(p)) * 8 * U);
+    // subY：字幕基线位置（画布像素）；竖屏素材放在下方模糊条里，不压画面
+    ctx.translate(W / 2, (this.fs.subY ?? (H - 70 * U)) + (1 - ease.out(p)) * 8 * U);
     ctx.scale(sc_, sc_);
     ctx.globalAlpha *= p;
     let x = -total / 2;
@@ -453,6 +456,39 @@ export class FootageBoard extends Board {
   }
 
   /** 顶部栏：盖住原视频水印，放 NEO 品牌和状态标记 */
+  /** 顶部进度条（提升完播）：script.progress = { from, until, y, steps: [{ label, at }] }，按时间点亮当前段，已讲完的段打勾 */
+  drawProgress(t) {
+    const P = this.fs.progress; if (t < P.from || t > P.until) return;
+    const { ctx } = this; const W = this.canvas.width, U = this.U * (P.scale ?? 1);
+    let a = Math.min(1, (t - P.from) / 0.3, (P.until - t) / 0.3);
+    // hide: [[t0, t1], ...] 这些时段淡出（让开原片贴纸）
+    for (const [h0, h1] of P.hide || []) a = Math.min(a, Math.max(0, Math.min(1, Math.max((h0 - t) / 0.2, (t - h1) / 0.2))));
+    if (a <= 0) return;
+    const st = P.steps; let cur = -1; st.forEach((s, i) => { if (t >= s.at) cur = i; });
+    const fs = 27 * U, h = 52 * U, gap = 14 * U, y = P.yPx ?? (P.y ?? 22) * U;
+    ctx.save(); ctx.globalAlpha *= a; ctx.font = `800 ${fs}px ${THEME.font}`;
+    const ws = st.map((s) => ctx.measureText(s.label).width + 76 * U);
+    let x = W / 2 - (ws.reduce((q, v) => q + v, 0) + gap * (st.length - 1)) / 2;
+    st.forEach((s, i) => {
+      const w = ws[i], on = i === cur, done = i < cur;
+      const pop = on ? 1 + 0.08 * Math.max(0, 1 - (t - s.at) / 0.25) : 1;
+      ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(pop, pop);
+      ctx.fillStyle = on ? THEME.lime : done ? 'rgba(20,24,24,0.82)' : 'rgba(10,12,12,0.6)';
+      ctx.strokeStyle = on ? THEME.lime : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5 * U;
+      if (on) { ctx.shadowColor = THEME.lime; ctx.shadowBlur = 14 * U; }
+      ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h / 2); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+      const cx = -w / 2 + 27 * U; ctx.fillStyle = on ? THEME.ink : done ? THEME.lime : 'rgba(255,255,255,0.5)';
+      ctx.beginPath(); ctx.arc(cx, 0, 15 * U, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = on ? THEME.lime : '#0b0f10'; ctx.font = `900 ${18 * U}px ${THEME.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(done ? '✓' : String(i + 1), cx, 1 * U);
+      ctx.font = `800 ${fs}px ${THEME.font}`; ctx.textAlign = 'left';
+      ctx.fillStyle = on ? THEME.ink : done ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.55)';
+      ctx.fillText(s.label, cx + 24 * U, 1 * U);
+      ctx.restore(); x += w + gap;
+    });
+    ctx.restore();
+  }
+
   drawChrome(seg, lt) {
     const { ctx, U } = this;
     const { width: W } = this.canvas;
@@ -464,6 +500,9 @@ export class FootageBoard extends Board {
     g.addColorStop(1, 'rgba(6,9,10,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, chH);
+    if (this.fs.progress) this.drawProgress(this.time);
+    // hideChrome: true —— 不画左上品牌 / 右上状态标记（避免压住原片记分牌和台标）
+    if (this.fs.hideChrome) return;
     this.drawBrand();
     // 右上角状态标记
     const freeze = seg.type === 'freeze' || seg.type === 'board';

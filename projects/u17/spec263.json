@@ -1,0 +1,9 @@
+{"look": [45, 5], "ignore": [[0, 0, 1920, 180]], "constraints": [
+ {"kind": "point", "pitch": [52.5, -3.66], "img": [995, 364]},
+ {"kind": "point", "pitch": [52.5, 3.66], "img": [1420, 432]},
+ {"kind": "point", "pitch": [36, 20.16], "img": [1376, 855]},
+ {"kind": "point", "pitch": [47, 9.16], "img": [1410, 537]},
+ {"name": "box front", "kind": "line_x", "value": 36, "axis": "y", "guide": [[[40, 560], [1340, 848], 20]]},
+ {"name": "six front", "kind": "line_x", "value": 47, "axis": "y", "guide": [[[460, 340], [1390, 532], 14]]},
+ {"name": "goal line", "kind": "line_x", "value": 52.5, "axis": "y", "guide": [[[20, 208], [960, 358], 14]]}
+]}

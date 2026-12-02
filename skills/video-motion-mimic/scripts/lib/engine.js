@@ -463,7 +463,7 @@ export class Board {
   /* ---------- 战术图元 ---------- */
   drawItems(sc, lt, layer) {
     for (const it of sc.items || []) {
-      const lay = it.type === 'spotlight' ? 'pre' : ['label', 'cross', 'tag', 'namecard'].includes(it.type) ? 'over' : 'under';
+      const lay = (it.type === 'spotlight' || it.type === 'focus') ? 'pre' : ['label', 'cross', 'tag', 'namecard', 'sidecards', 'mark'].includes(it.type) ? 'over' : 'under';
       if (lay !== layer) continue;
       const at = it.at ?? 0;
       if (lt < at) continue;

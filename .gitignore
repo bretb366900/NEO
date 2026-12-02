@@ -46,3 +46,10 @@ projects/*/*.bak*
 projects/*/*.log
 projects/*/aerial*.json
 projects/*/edit-script.*.bak.js
+
+# 修复 / 原始帧、外部生成图（素材衍生，不入库）
+projects/*/frames_orig/
+projects/*/gpt/
+projects/*/*.jpg
+projects/*/*.webp
+projects/*/__pycache__/

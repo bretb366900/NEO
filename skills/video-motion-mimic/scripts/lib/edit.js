@@ -25,7 +25,7 @@ export class EditBoard extends FootageBoard {
       if (sg.type === 'board') { this.drawBoardSeg(sg, t - sg.start); this.drawChrome(sg, t - sg.start); }
       else this.drawLessonSeg(sg, t - sg.start);
       ctx.restore();
-      if (this.fs.showSubtitles) this.drawSubtitle({ subtitle: this.fs.subtitles }, t);
+      if (this.fs.showSubtitles) { const opEnd = this.fs.opener ? (this.fs.opener.out ?? 0) + 0.3 : 0; if (t >= opEnd) this.drawSubtitle({ subtitle: this.fs.subtitles.filter((s) => s.at >= opEnd) }, t); }
       this.drawWipes(t); this.drawOpener(t);
       const fo = this.fs.fadeOut;
       if (fo && t > this.duration - fo) { ctx.fillStyle = `rgba(0,0,0,${(t - (this.duration - fo)) / fo})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
@@ -55,7 +55,7 @@ export class EditBoard extends FootageBoard {
     const { ctx, U } = this; const { width: W, height: H } = this.canvas;
     for (let i = 1; i < S.length; i++) {
       const sg = S[i];
-      if (!sg.wipe) continue;
+      if (!sg.wipe || ['board', 'lesson'].includes(S[i - 1].type)) continue;   // 战术板 / 总结卡之后不做揭开式转场
       const d = sg.wipeDur ?? 0.55, B = sg.start;
       if (t < B || t > B + d) continue;
       const p = ease.inOut((t - B) / d);
@@ -190,6 +190,8 @@ export class EditBoard extends FootageBoard {
   sfxEvents() {
     const ev = [];
     const add = (t, kind, gain = 1) => { if (t >= 0 && t < this.duration) ev.push({ t: +t.toFixed(3), kind, gain }); };
+    // 脚本可直接给出完整音效清单（用户要求“音效做减法”时）：sfx: [{t, kind, gain}]，不再自动生成
+    if (Array.isArray(this.fs.sfx)) { for (const e of this.fs.sfx) add(e.t, e.kind, e.gain ?? 1); return ev.sort((x, y) => x.t - y.t); }
     for (const seg of this.fs.segments) {
       if (seg.type === 'freeze') add(seg.start, 'freeze');
       if (seg.type === 'board') { add(seg.start, 'whoosh', 1.0); add(seg.start + seg.timing.fadeIn, 'sweep', 1.0); add(seg.start + seg.timing.fadeIn + seg.timing.rise + seg.timing.hold, 'whoosh', 0.9); }
@@ -211,7 +213,7 @@ export class EditBoard extends FootageBoard {
       for (const it of seg.items || []) {
         if ((it.dur ?? 0.7) < 0.05) continue;   // 预先显示的复用图元不发声
         const t = seg.start + (it.at ?? 0);
-        const kind = { label: 'pop', pass: 'swoosh', run: 'swish', zone: 'sweep', footring: 'ping', namecard: 'pop', spotlight: 'sweep', burst: 'hit', wedge: 'swish', fan: 'sweep', link: 'tick', pulse: 'ping', ring: 'ping', cross: 'hit', measure: 'tick', ripple: 'ping' }[it.type];
+        const kind = { label: 'pop', pass: 'swoosh', run: 'swish', zone: 'sweep', footring: 'ping', namecard: 'pop', spotlight: 'sweep', burst: 'hit', wedge: 'swish', sidecards: 'pop', mark: 'ping', fan: 'sweep', link: 'tick', pulse: 'ping', ring: 'ping', cross: 'hit', measure: 'tick', ripple: 'ping' }[it.type];
         if (kind) add(t, kind, it.type === 'run' ? 0.85 : 1.0);
       }
     }
@@ -241,7 +243,7 @@ export class EditBoard extends FootageBoard {
    * script.occlude = false 可关闭。
    */
   drawItems(seg, lt, layer) {
-    if (layer !== 'under' || this.fs.occlude === false || this._inOcclude) return super.drawItems(seg, lt, layer);
+    if (layer !== 'under' || this.fs.occlude === false || seg.occlude === false || this._inOcclude) return super.drawItems(seg, lt, layer);   // seg.occlude:false —— 球门网 / 看台背景镜头里不挖人（否则线条被当成“非草地”挖掉）
     const W = this.canvas.width, H = this.canvas.height;
     if (!this._occ) { this._occ = document.createElement('canvas'); this._occM = document.createElement('canvas'); }
     const L = this._occ, M = this._occM; L.width = W; L.height = H; M.width = W; M.height = H;
@@ -619,9 +621,9 @@ export class EditBoard extends FootageBoard {
     // 揭开式转场需要上一镜头的最后一帧
     if (seg.wipe && si > 0 && t - seg.start <= (seg.wipeDur ?? 0.55)) {
       const pv = this.fs.segments[si - 1], tt = seg.start - 1 / 60;
-      const k = pv.type === 'freeze' ? this.hdKey(pv.image) : this.frameKey(this.srcTime(pv, tt - pv.start), pv);
+      const k = (pv.type === 'freeze' || pv.type === 'board') ? this.hdKey(pv.image) : pv.type === 'lesson' ? null : this.frameKey(this.srcTime(pv, tt - pv.start), pv);   // 战术板 / 总结卡后接揭开式转场时不能按原片时间取帧（会算出 NaN）
       const cur = seg.type === 'freeze' ? this.hdKey(seg.image) : this.frameKey(this.srcTime(seg, t - seg.start), seg);
-      return [k, cur];
+      return k ? [k, cur] : [cur];
     }
     if (seg.type === 'freeze' || seg.type === 'board') return [this.hdKey(seg.image)];
     if (seg.type === 'lesson') { const c = this.lessonClip(seg, t - seg.start); return c ? [this.frameKey(c.src, null)] : []; }
@@ -693,9 +695,11 @@ export class EditBoard extends FootageBoard {
 
   drawPlay(seg, lt) {
     const { ctx, cam } = this;
-    const src = this.srcTime(seg, lt);
+    const src0 = this.srcTime(seg, lt);
+    // 图元（名字卡 / 光圈 / 跟踪 H）按当前显示的那一帧取时间：慢放拉长原帧时标注和人一起走，不会在两帧之间滑来滑去（看起来卡顿）
+    const src = (seg.clip || (this.fs.slow || []).length) ? src0 : Math.round(src0 * this.fs.fps) / this.fs.fps;
     this.src = src;
-    const img = this.loader.get(this.frameKey(src, seg));
+    const img = this.loader.get(this.frameKey(src0, seg));
     const tk = seg.track ? this.trackAt(seg.track, src) : null;
     const view = seg.view ? frames(seg.view, lt) : [this.srcW / 2, this.srcH / 2, 1];
     cam.set(tk ? tk.H : I3, this.srcW, view, this.srcH);
@@ -921,6 +925,24 @@ export class EditBoard extends FootageBoard {
     ctx.restore();
   }
 
+  /** 多人聚焦（复盘定格用）：除了 spots 里的几个椭圆区域，画面去色 + 压暗，边缘羽化。
+   *  {type:'focus', spots:[{center, rx, ry}], dim?:0.6, desat?:0.85}；rx/ry 为原图像素 */
+  draw_focus(it, p, et) {
+    const { ctx } = this; const W = this.canvas.width, H = this.canvas.height;
+    const k = ease.out(Math.min(1, p)), s = this.cam.s || 1;
+    const sp = it.spots.map((q) => { const c = this.resolve(q.center); const [x, y] = this.cam.project(c[0], c[1]); return [x, y, q.rx * s, q.ry * s]; });
+    const hole = (scale) => { ctx.beginPath(); ctx.rect(0, 0, W, H); sp.forEach(([x, y, rx, ry]) => { ctx.moveTo(x + rx * scale, y); ctx.ellipse(x, y, rx * scale, ry * scale, 0, 0, Math.PI * 2, true); }); };
+    ctx.save();
+    // 去色和压暗都分 N 层、椭圆逐层放大叠加 → 边缘是渐变，不出现色环
+    const N = 16, dim = (it.dim ?? 0.6) * k, de = (it.desat ?? 0.85) * k;
+    for (let i = 0; i < N; i++) {
+      const sc = 1 + i * 0.04;
+      ctx.save(); hole(sc); ctx.clip('evenodd'); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = `rgba(128,128,128,${1 - Math.pow(1 - de, 1 / N)})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+      hole(sc); ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(1 - dim, 1 / N)})`; ctx.fill('evenodd');
+    }
+    ctx.restore();
+  }
+
   /** 人名卡（参考视频）：黑色圆角底 + 白字 + 红色小三角指向球员头顶；item: {anchor(头顶像素), text, at, until} */
   draw_namecard(it, p) {
     const { ctx, U } = this;
@@ -983,7 +1005,8 @@ export class EditBoard extends FootageBoard {
       const img = this.loader.get(this.frameKey(c.src, null));
       if (img) {
         const fw = this.srcW, fh = this.srcH, z = c.c.zoom ?? 1;
-        const vx = c.c.cx ?? fw / 2, vy = c.c.cy ?? fh / 2, s = Math.max(bw / fw, bh / fh) * z;
+        const s = Math.max(bw / fw, bh / fh) * Math.max(1, z);
+        const vx = Math.min(fw - bw / 2 / s, Math.max(bw / 2 / s, c.c.cx ?? fw / 2)), vy = Math.min(fh - bh / 2 / s, Math.max(bh / 2 / s, c.c.cy ?? fh / 2));   // 不露黑边
         ctx.globalAlpha = 0.92; ctx.drawImage(img, bx + bw / 2 - vx * s, by + bh / 2 - vy * s, fw * s, fh * s); ctx.globalAlpha = 1;
       }
       const g = ctx.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0.35)'); ctx.fillStyle = g; ctx.fillRect(bx, by, bw, bh);
@@ -1078,7 +1101,7 @@ export class EditBoard extends FootageBoard {
     const { ctx, U } = this; const A = this.resolve(it.a), B = this.resolve(it.b); if (!A || !B) return;
     const pa = this.cam.project(A[0], A[1]), pb0 = this.cam.project(B[0], B[1]); const k = ease.out(Math.min(1, p * 1.3));
     const pb = [pa[0] + (pb0[0] - pa[0]) * k, pa[1] + (pb0[1] - pa[1]) * k];
-    ctx.save(); ctx.strokeStyle = it.color === 'lime' ? THEME.lime : '#ff4a3d'; ctx.lineWidth = 3 * U; ctx.setLineDash([9 * U, 8 * U]); ctx.lineDashOffset = -et * 24 * U;
+    ctx.save(); ctx.strokeStyle = it.color === 'lime' ? THEME.lime : it.color === 'red' || !it.color ? '#ff4a3d' : it.color; ctx.lineWidth = 3 * U; ctx.setLineDash([9 * U, 8 * U]); ctx.lineDashOffset = -et * 24 * U;
     ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 5 * U; ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke(); ctx.restore();
   }
 
@@ -1092,6 +1115,37 @@ export class EditBoard extends FootageBoard {
       ctx.globalAlpha = (1 - q) * 0.9; ctx.lineWidth = (3.2 - i * 0.6) * U;
       ctx.beginPath(); ctx.ellipse(sx, sy, R * (0.35 + 0.65 * ease.out(q)), R * flat * (0.35 + 0.65 * ease.out(q)), 0, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  /** 侧边复盘卡片（定格时侧边淡入）：{type:'sidecards', rows:[{k,v,color?}], at, gap?, side?:'right'|'left'}，屏幕坐标 */
+  draw_sidecards(it, p, et) {
+    const { ctx, U } = this; const W = this.canvas.width, H = this.canvas.height;
+    const rows = it.rows || [], gap = it.gap ?? 0.35, w = (it.w ?? 520) * U, rh = 118 * U, pad = 30 * U;
+    const x0 = it.side === 'left' ? pad : W - w - pad, y0 = (it.y ?? (H / 2 - (rows.length * (rh + 18 * U)) / 2) / U) * U;
+    rows.forEach((r, i) => {
+      const t = et - i * gap; if (t < 0) return;
+      const k = ease.out(Math.min(1, t / (it.slide ?? 0.4))), y = y0 + i * (rh + 18 * U), dx = (1 - k) * 40 * U * (it.side === 'left' ? -1 : 1);
+      const col = r.dim ? 'rgba(255,255,255,0.55)' : r.color === 'red' ? '#ff4a3d' : THEME.lime;
+      ctx.save(); ctx.globalAlpha *= k;
+      ctx.fillStyle = it.bg || 'rgba(8,11,10,0.82)'; ctx.strokeStyle = it.border || 'rgba(255,255,255,0.14)'; ctx.lineWidth = (it.borderW ?? 1.5) * U;
+      ctx.beginPath(); ctx.roundRect(x0 + dx, y, w, rh, 14 * U); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; ctx.fillRect(x0 + dx, y + 16 * U, 6 * U, rh - 32 * U);
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      ctx.fillStyle = col; ctx.font = `800 ${26 * U}px ${THEME.font}`; ctx.fillText(r.k, x0 + dx + 30 * U, y + 38 * U);
+      ctx.fillStyle = r.dim ? 'rgba(255,255,255,0.78)' : '#fff'; ctx.font = `900 ${36 * U}px ${THEME.font}`; ctx.fillText(r.v, x0 + dx + 30 * U, y + 82 * U);
+      ctx.restore();
+    });
+  }
+
+  /** 圈注（圈出手、袖子、球等局部，不贴地）：屏幕上的正圆，弹出 + 微光；{type:'mark', center, r(像素), color?} */
+  draw_mark(it, p, et) {
+    const { ctx, U } = this; const c = this.resolve(it.center); if (!c) return;
+    const [sx, sy] = this.cam.project(c[0], c[1]); const R = (it.r ?? 60) * (this.cam.s || 1);
+    const k = ease.out(Math.min(1, et / 0.25)), r = R * (1.35 - 0.35 * k);
+    const col = it.color === 'lime' ? THEME.lime : it.color === 'yellow' ? '#ffd54a' : '#ff3b30';
+    ctx.save(); ctx.globalAlpha *= Math.min(1, et / 0.15); ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 14 * U;
+    ctx.lineWidth = 5 * U; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 

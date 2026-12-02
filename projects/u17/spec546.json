@@ -1,0 +1,8 @@
+{"look": [-45, 5], "ignore": [[0, 0, 1920, 300]], "constraints": [
+ {"kind": "point", "pitch": [-52.5, 3.66], "img": [407, 515]},
+ {"kind": "point", "pitch": [-52.5, -3.66], "img": [807, 449]},
+ {"kind": "point", "pitch": [-47, 9.16], "img": [419, 621]},
+ {"kind": "point", "pitch": [-36, 20.16], "img": [456, 927]},
+ {"name": "box front", "kind": "line_x", "value": -36, "axis": "y", "guide": [[[520, 913], [1900, 600], 20]]},
+ {"name": "six front", "kind": "line_x", "value": -47, "axis": "y", "guide": [[[470, 612], [1400, 446], 14]]}
+]}
